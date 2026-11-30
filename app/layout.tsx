@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./analysis.css";
 
 export const metadata: Metadata = {
-  title: "약물안전 탐색 | ADR Insight",
-  description: "공공 의약품 안전정보와 이상사례 데이터를 탐색하는 연구용 AI 에이전트",
+  title: "의약품 이상사례 분석 | ADR Insight",
+  description: "2019~2025년 의약품 이상사례 보고 추이와 증상·효능군별 통계를 비교하는 연구용 대시보드",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

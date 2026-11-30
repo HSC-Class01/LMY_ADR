@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import AnalysisDashboard from "./analysis-dashboard";
+import analysis from "../public/data/adr-analysis.json";
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
 import {
@@ -36,6 +38,8 @@ export default function Home() {
   const [statNote, setStatNote] = useState("");
   const [statError, setStatError] = useState("");
   const [statLoading, setStatLoading] = useState(false);
+  const [statSearched, setStatSearched] = useState(false);
+  const productCount = analysis.availability.find(item => item.file === "drugs.json")?.count || 0;
 
   async function searchDrug(value = query) {
     const term = value.trim();
@@ -67,15 +71,15 @@ export default function Home() {
   async function searchAdverse(value = statQuery) {
     const term = value.trim();
     if (!term) return;
-    setStatQuery(term); setStatLoading(true); setStatError(""); setStatResults([]);
+    setStatQuery(term); setStatSearched(true); setStatLoading(true); setStatError(""); setStatResults([]);
     try {
       const response = await fetch(`${BASE_PATH}/data/adr-search.json`);
       if (!response.ok) throw new Error("이상사례 통계 파일을 불러오지 못했습니다.");
       const data = await response.json();
       const normalized = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\s·.,()_-]/g, "");
-      const needle = normalized(term);
+      const needle = normalized(term === "오심" ? "구역" : term);
       const matches = (data.items || []).filter((item: AdverseResult & { type: string }) =>
-        item.type === statType && normalized(item.name).includes(needle)
+        item.type === statType && (normalized(item.name).includes(needle) || normalized((item as AdverseResult & {originalName?: string}).originalName || "").includes(needle))
       );
       setStatResults(matches);
       setStatNote("이 수치는 이상사례 보고 건수이며 약물과 증상 사이의 인과관계가 확정된 부작용 건수 또는 발생률을 의미하지 않습니다. 현재 자료는 연도별 상위 10개 항목만 포함합니다.");
@@ -94,15 +98,15 @@ export default function Home() {
     <main className="page-shell">
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark"><Activity size={19} /></span><span>ADR<span className="brand-light"> INSIGHT</span></span></a>
-        <div className="top-meta"><span className="live-dot" /> 공공데이터 기반 의약품 안전정보 탐색</div>
-        <a className="source-link" href="https://nedrug.mfds.go.kr" target="_blank" rel="noreferrer">공식 출처 <ArrowRight size={14} /></a>
+        <div className="top-meta"><span className="live-dot" /> 2019~2025 · 저장소 데이터 분석</div>
+        <a className="source-link" href="https://nedrug.mfds.go.kr/bbs/2" target="_blank" rel="noreferrer">공식 출처 <ArrowRight size={14} /></a>
       </header>
 
       <section className="hero">
         <div className="hero-copy">
           <div className="eyebrow"><Sparkles size={14} /> DRUG SAFETY INTELLIGENCE</div>
-          <h1>약 이름만 검색하면,<br /><em>안전정보</em>가 한눈에.</h1>
-          <p>의약품 이상사례, 병용금기, 복용 시 주의사항을<br className="desktop-break" /> 공공데이터에 근거해 빠르게 찾아보세요.</p>
+          <h1>의약품 이상사례,<br /><em>보고의 흐름</em>을 읽다.</h1>
+          <p>7개년 보고 추이와 증상·효능군별 순위를 비교하고,<br className="desktop-break" /> 수치의 의미와 데이터의 한계를 함께 살펴보세요.</p>
         </div>
         <div className="hero-art" aria-hidden="true">
           <div className="orb orb-one" /><div className="orb orb-two" />
@@ -112,27 +116,31 @@ export default function Home() {
         </div>
       </section>
 
+      <AnalysisDashboard />
+
+      <details className="drug-search-details"><summary>의약품명·성분명 검색 <span>{productCount ? `${productCount.toLocaleString("ko-KR")}개 품목` : "데이터 미수집"}</span></summary>
       <section className="search-section">
+        {!productCount && <p className="dataset-pending">의약품 허가정보 데이터가 아직 수집되지 않았습니다. 현재 이용 가능한 분석은 위 이상사례 통계입니다. DUR·e약은요 자료도 미수집 상태이며 병용 안전성을 조회할 수 없습니다.</p>}
         <div className="search-heading"><div><span className="section-kicker">QUICK SEARCH</span><h2>어떤 의약품이 궁금하신가요?</h2></div><span className="search-hint">제품명 또는 성분명으로 검색</span></div>
         <form className="search-box" onSubmit={(e) => { e.preventDefault(); searchDrug(); }}>
           <Search size={21} />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="예: 타이레놀, 아세트아미노펜, 이부프로펜" aria-label="의약품명 검색" />
+          <input disabled={!productCount} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="예: 타이레놀, 아세트아미노펜, 이부프로펜" aria-label="의약품명 검색" />
           {query && <button type="button" className="clear-btn" onClick={() => { setQuery(""); setResult(null); setError(""); }} aria-label="검색어 지우기"><X size={17} /></button>}
-          <button className="search-button" disabled={loading || !query.trim()}>{loading ? "검색 중..." : "의약품 검색"} <ArrowRight size={17} /></button>
+          <button className="search-button" disabled={loading || !query.trim() || !productCount}>{loading ? "검색 중..." : "의약품 검색"} <ArrowRight size={17} /></button>
         </form>
-        <div className="popular"><span>빠른 검색</span>{["타이레놀", "이부프로펜", "아스피린", "항히스타민제"].map((term) => <button key={term} onClick={() => searchDrug(term)}>{term}</button>)}</div>
-      </section>
+        <div className="popular"><span>빠른 검색</span>{["타이레놀", "이부프로펜", "아스피린", "항히스타민제"].map((term) => <button key={term} disabled={!productCount} onClick={() => searchDrug(term)}>{term}</button>)}</div>
+      </section></details>
 
       <section className="stats-search-section">
         <div className="search-heading"><div><span className="section-kicker">ADVERSE EVENT DATA</span><h2>증상 또는 효능군으로 통계 검색</h2></div><span className="search-hint">2019~2025년 연도별 상위 10개 항목</span></div>
         <div className="stats-controls">
           <div className="stats-type" role="group" aria-label="통계 검색 종류">
-            <button className={statType === "symptom" ? "selected" : ""} onClick={() => { setStatType("symptom"); setStatResults([]); }}>증상 검색</button>
-            <button className={statType === "class" ? "selected" : ""} onClick={() => { setStatType("class"); setStatResults([]); }}>효능군 검색</button>
+            <button className={statType === "symptom" ? "selected" : ""} onClick={() => { setStatType("symptom"); setStatResults([]); setStatSearched(false); }}>증상 검색</button>
+            <button className={statType === "class" ? "selected" : ""} onClick={() => { setStatType("class"); setStatResults([]); setStatSearched(false); }}>효능군 검색</button>
           </div>
           <form className="stats-search-box" onSubmit={(e) => { e.preventDefault(); searchAdverse(); }}>
             <Search size={19} />
-            <input value={statQuery} onChange={(e) => setStatQuery(e.target.value)} placeholder={statType === "symptom" ? "예: 두통, 구역, 발진, 어지러움" : "예: 항악성종양제, 백신류"} aria-label="증상 또는 효능군 검색" />
+            <input value={statQuery} onChange={(e) => { setStatQuery(e.target.value); setStatSearched(false); }} placeholder={statType === "symptom" ? "예: 두통, 구역, 발진, 어지러움" : "예: 항악성종양제, 백신류"} aria-label="증상 또는 효능군 검색" />
             <button className="search-button" disabled={statLoading || !statQuery.trim()}>{statLoading ? "검색 중..." : "통계 검색"} <ArrowRight size={16} /></button>
           </form>
         </div>
@@ -144,31 +152,25 @@ export default function Home() {
         {statResults.length > 0 && <div className="stats-results">
           <div className="stats-result-heading"><strong>“{statQuery}” 검색 결과</strong><span>{statResults.length}건 · 데이터 기준일 2025.12.31</span></div>
           <div className="stats-table-wrap"><table className="stats-table"><thead><tr><th>연도</th><th>항목</th><th>순위</th><th>보고 건수</th></tr></thead><tbody>
-            {statResults.map((item, index) => <tr key={`${item.year}-${item.name}-${index}`}><td>{item.year}</td><td>{item.name}</td><td>{item.rank}위</td><td>{item.reports.toLocaleString("ko-KR")}건</td></tr>)}
+            {statResults.map((item, index) => <tr key={`${item.year}-${item.name}-${index}`}><td>{item.year}</td><td>{(item as AdverseResult & {originalName?: string}).originalName || item.name}</td><td>{item.rank}위</td><td>{item.reports.toLocaleString("ko-KR")}건</td></tr>)}
           </tbody></table></div>
           <p className="stats-note">{statNote}</p>
         </div>}
-        {statQuery && !statLoading && !statError && statResults.length === 0 && <p className="stats-empty">검색 결과가 없습니다. 현재 자료는 연도별 상위 10개 항목만 포함하므로 다른 검색어를 입력해 보세요.</p>}
+        {statSearched && !statLoading && !statError && statResults.length === 0 && <p className="stats-empty">검색 결과가 없습니다. 현재 자료는 연도별 상위 10개 항목만 포함하므로 다른 검색어를 입력해 보세요.</p>}
       </section>
 
       {error && <section className="notice error-notice"><AlertTriangle size={19} /><div><strong>검색을 완료하지 못했습니다.</strong><p>{error}</p></div></section>}
 
       {result && <section className="results-panel">
-        <div className="result-title"><div><span className="section-kicker">DRUG PROFILE</span><h2>{result.name || query}</h2><p>{result.ingredient || "성분 정보 확인 중"} {result.company ? `· ${result.company}` : ""}</p></div><span className="verified"><CheckCircle2 size={15} /> 데이터 조회 결과</span></div>
+        <div className="result-title"><div><span className="section-kicker">DRUG PROFILE</span><h2>{result.name || query}</h2><p>{result.ingredient || "성분 정보 미수록"} {result.company ? `· ${result.company}` : ""}</p></div><span className="verified"><CheckCircle2 size={15} /> 데이터 조회 결과</span></div>
         <nav className="tabs">{tabs.map(([id, label]) => <button key={id} className={activeTab === id ? "active" : ""} onClick={() => setActiveTab(id)}>{label}</button>)}</nav>
         <div className="result-content">
-          {activeTab === "overview" && <InfoBlock icon={<Pill />} title="의약품 기본 정보" text={result.efficacy || "공식 데이터에서 확인된 효능·효과 정보가 표시됩니다."} />}
-          {activeTab === "adverse" && <InfoBlock icon={<Activity />} title="이상사례 정보" text={result.adverseEffects || "연도별·효능군별·증상별 이상사례 보고 데이터가 연결되면 이 영역에서 확인할 수 있습니다."} />}
-          {activeTab === "interaction" && <InfoBlock icon={<ShieldAlert />} title="병용금기 및 병용주의" text={result.interactions || "공식 DUR 데이터에 근거한 병용금기·주의 약물 정보가 표시됩니다."} />}
-          {activeTab === "caution" && <InfoBlock icon={<BookOpen />} title="복용 주의사항" text={result.warnings || result.usage || "허가사항 및 e약은요 정보에 등록된 복용법·주의사항이 표시됩니다."} />}
+          {activeTab === "overview" && <InfoBlock icon={<Pill />} title="의약품 기본 정보" text={result.efficacy || "현재 데이터에 효능·효과 정보가 수록되어 있지 않습니다."} />}
+          {activeTab === "adverse" && <InfoBlock icon={<Activity />} title="이상사례 정보" text={result.adverseEffects || "품목별 이상사례 원자료가 없어 이 제품의 증상이나 발생률을 산출할 수 없습니다. 위의 집계 통계는 제품별 결과가 아닙니다."} />}
+          {activeTab === "interaction" && <InfoBlock icon={<ShieldAlert />} title="병용금기 및 병용주의" text={result.interactions || "현재 검색 기능에 연결된 DUR 정보가 없어 병용 안전성을 판단할 수 없습니다."} />}
+          {activeTab === "caution" && <InfoBlock icon={<BookOpen />} title="복용 주의사항" text={result.warnings || result.usage || "현재 데이터에 복용법·주의사항이 수록되어 있지 않습니다. 공식 허가사항을 확인하세요."} />}
         </div>
         <p className="source-foot">출처: {result.source || "식품의약품안전처 의약품안전나라 / 식의약 데이터 포털"}</p>
-      </section>}
-
-      {!result && !error && <section className="feature-grid">
-        <article className="feature-card"><div className="feature-icon blue"><Pill size={20} /></div><span className="feature-tag">01 / DRUG INFO</span><h3>의약품 빠른 검색</h3><p>제품명과 성분명으로 의약품을 찾고 효능·효과와 기본 정보를 확인합니다.</p><ArrowRight className="feature-arrow" size={17} /></article>
-        <article className="feature-card"><div className="feature-icon orange"><ShieldAlert size={20} /></div><span className="feature-tag">02 / DUR CHECK</span><h3>병용금기·주의 약물</h3><p>함께 복용하면 안 되거나 주의가 필요한 성분 조합을 공식 DUR 기준으로 확인합니다.</p><ArrowRight className="feature-arrow" size={17} /></article>
-        <article className="feature-card"><div className="feature-icon purple"><Activity size={20} /></div><span className="feature-tag">03 / ADR PATTERN</span><h3>부작용 패턴 분석</h3><p>연도별·효능군별·증상별 이상사례 보고 현황을 통계와 그래프로 살펴봅니다.</p><ArrowRight className="feature-arrow" size={17} /></article>
       </section>}
 
       <section className="trust-strip">

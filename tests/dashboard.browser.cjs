@@ -1,0 +1,66 @@
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+
+// Exercise the exported Pages site, including its /LMY_ADR base path.
+const root = path.resolve('out');
+const server = http.createServer((request, response) => {
+  const url = new URL(request.url, 'http://localhost');
+  if (!url.pathname.startsWith('/LMY_ADR/')) { response.writeHead(404).end(); return; }
+  const relative = decodeURIComponent(url.pathname.slice('/LMY_ADR/'.length)) || 'index.html';
+  const file = path.resolve(root, relative);
+  if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { response.writeHead(404).end(); return; }
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.csv': 'text/csv' };
+  response.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(response);
+});
+
+(async () => {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}/LMY_ADR/`;
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    // The charts and typography must remain usable without external font services.
+    await page.route('https://fonts.googleapis.com/**', route => route.abort());
+    await page.goto(base, { waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: '데이터로 살펴보는 이상사례' }).waitFor();
+    assert.match(await page.locator('.primary-metric').textContent(), /277,279/);
+    await page.getByLabel('분석 연도', { exact: true }).selectOption('2021');
+    assert.match(await page.locator('.primary-metric').textContent(), /539,441/);
+    assert.match(await page.locator('.reporter-summary').textContent(), /기타/);
+    await page.getByRole('button', { name: '2025년 277,279건 선택', exact: true }).click();
+    await page.getByLabel('추이 종류', { exact: true }).selectOption('class');
+    await page.getByLabel('추이 항목', { exact: true }).selectOption('백신류');
+    assert.equal(await page.locator('.trend-plot circle').count(), 4);
+    assert.equal(await page.locator('.trend-table tbody tr').first().getByRole('cell', { name: '미수록', exact: true }).count(), 3);
+    await page.getByLabel('추이 항목', { exact: true }).selectOption('혈압강하제');
+    assert.equal(await page.locator('.trend-plot polyline').count(), 2);
+    await page.getByLabel('증상 또는 효능군 검색').fill('오심');
+    await page.getByRole('button', { name: '통계 검색', exact: true }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.stats-results tbody tr').length === 7);
+    await page.getByRole('button', { name: '효능군 검색', exact: true }).click();
+    await page.getByLabel('증상 또는 효능군 검색').fill('없는자료테스트');
+    await page.getByRole('button', { name: '통계 검색', exact: true }).click();
+    await page.locator('.stats-empty').waitFor();
+    for (const file of ['adr-analysis.json', 'adr-search.json', 'adr-annual-total-2025-12-31.csv', 'adr-symptoms-2025-12-31.csv', 'adr-efficacy-groups-2025-12-31.csv']) {
+      assert.equal((await page.request.get(base + 'data/' + file)).status(), 200);
+    }
+    fs.mkdirSync('test-results', { recursive: true });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.screenshot({ path: 'test-results/desktop.png', fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: 'test-results/mobile.png', fullPage: true });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'mobile page overflow');
+    assert.deepEqual(errors, []);
+    console.log('PASS: year selection, reporter mix, missing years, separated trend lines, alias search, empty search, data URLs, mobile layout; no browser errors.');
+  } finally {
+    if (browser) await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });
