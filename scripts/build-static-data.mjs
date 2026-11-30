@@ -29,7 +29,7 @@ async function addRows(filename, type, prefix) {
   }
 }
 await addRows("adr-symptoms-2025-12-31.csv", "symptom", "연도별증상");
-await addRows("adr-efficacy-groups-2025-12-31.csv", "class", "연도별효능군");
+await addRows("adr-efficacy-groups-2025-12-31.csv", "class", "연도별증상");
 results.sort((a,b) => b.year-a.year || a.rank-b.rank);
 await fs.writeFile(path.join(dataDir, "adr-search.json"), JSON.stringify({
   dataThrough:"2025-12-31", source:"한국의약품안전관리원 연도별 이상사례 보고 현황", items:results
