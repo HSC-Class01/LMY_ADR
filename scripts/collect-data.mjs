@@ -1,0 +1,81 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+const dataDir = path.join(process.cwd(), "public", "data");
+await fs.mkdir(dataDir, { recursive: true });
+const productKey = process.env.DATA_GO_KR_API_KEY;
+if (!productKey) throw new Error("GitHub Secret DATA_GO_KR_API_KEY가 없습니다. Settings > Secrets and variables > Actions에서 등록하세요.");
+const productEndpoint = "https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnInq08";
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+function findItems(payload) {
+  const body = payload?.body ?? payload?.response?.body ?? payload;
+  const raw = body?.items?.item ?? body?.items ?? body?.item ?? [];
+  return Array.isArray(raw) ? raw : raw && typeof raw === "object" ? [raw] : [];
+}
+function pick(record, keys) {
+  for (const key of keys) {
+    const value = record?.[key];
+    if (value !== undefined && value !== null && String(value).trim() !== "") return String(value).trim();
+  }
+  return "";
+}
+function normalizeProduct(record) {
+  return {
+    name:pick(record,["item_name","ITEM_NAME","Prduct","prduct","제품명","품목명"]),
+    ingredient:pick(record,["main_item_ingr","item_ingr_name","ITEM_INGR_NAME","성분명","주성분"]),
+    company:pick(record,["entp_name","ENTP_NAME","업체명"]),
+    itemCode:pick(record,["item_seq","ITEM_SEQ","prdlst_Stdr_code","품목기준코드"]),
+    permitNumber:pick(record,["prduct_prmisn_no","PRDUCT_PRMISN_NO","품목허가번호"]),
+    permitDate:pick(record,["item_permit_date","ITEM_PERMIT_DATE","허가일자"]),
+    efficacy:"", usage:"", warnings:"", interactions:"", adverseEffects:"",
+    source:"식품의약품안전처 의약품 제품 허가정보"
+  };
+}
+async function fetchJson(url) {
+  const response = await fetch(url, { headers:{accept:"application/json"} });
+  if (!response.ok) throw new Error("API 요청 실패: HTTP " + response.status);
+  const payload = await response.json();
+  const header = payload?.header ?? payload?.response?.header;
+  const code = String(header?.resultCode ?? header?.result_code ?? "00");
+  if (code !== "00" && code !== "0000") {
+    throw new Error("API 응답 오류 " + code + ": " + (header?.resultMsg ?? header?.result_msg ?? "공공데이터 API 오류"));
+  }
+  return payload;
+}
+async function collectProducts() {
+  const all = []; let totalCount = Infinity; const pageSize = 100;
+  for (let page = 1; page <= 500 && all.length < totalCount; page++) {
+    const url = new URL(productEndpoint);
+    url.search = new URLSearchParams({serviceKey:productKey,pageNo:String(page),numOfRows:String(pageSize),type:"json"}).toString();
+    const payload = await fetchJson(url);
+    const body = payload?.body ?? payload?.response?.body ?? payload;
+    const total = Number(body?.totalCount ?? body?.total_count ?? 0);
+    if (Number.isFinite(total) && total > 0) totalCount = total;
+    const items = findItems(payload);
+    if (!items.length) break;
+    all.push(...items.map(normalizeProduct).filter(item => item.name));
+    if (items.length < pageSize) break;
+    await sleep(250);
+  }
+  const records = [...new Map(all.map(item => [item.itemCode || item.name + "-" + item.company,item])).values()];
+  await fs.writeFile(path.join(dataDir,"drugs.json"),JSON.stringify({
+    source:"식품의약품안전처 의약품 제품 허가정보",updatedAt:new Date().toISOString(),count:records.length,items:records
+  },null,2) + "\n");
+  console.log("Saved " + records.length + " medicine product records");
+}
+async function collectOptional({endpoint,key,output,label}) {
+  if (!endpoint || !key) { console.log(label + ": API URL 또는 인증키가 없어 수집을 건너뜁니다."); return; }
+  const all=[]; const pageSize=100;
+  for (let page=1;page<=500;page++) {
+    const url=new URL(endpoint);
+    url.search=new URLSearchParams({serviceKey:key,pageNo:String(page),numOfRows:String(pageSize),type:"json"}).toString();
+    const payload=await fetchJson(url); const items=findItems(payload);
+    if (!items.length) break; all.push(...items); if (items.length<pageSize) break; await sleep(250);
+  }
+  await fs.writeFile(path.join(dataDir,output),JSON.stringify({
+    source:label,updatedAt:new Date().toISOString(),count:all.length,items:all
+  },null,2) + "\n");
+  console.log(label + ": saved " + all.length + " records");
+}
+await collectProducts();
+await collectOptional({endpoint:process.env.MFDS_DUR_API_URL,key:process.env.MFDS_API_KEY || productKey,output:"dur.json",label:"식품의약품안전처 DUR"});
+await collectOptional({endpoint:process.env.MFDS_EYAK_API_URL,key:process.env.MFDS_API_KEY || productKey,output:"eyak.json",label:"식품의약품안전처 e약은요"});
