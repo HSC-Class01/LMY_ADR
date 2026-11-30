@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
 import {
   Activity, AlertTriangle, ArrowRight, BookOpen, CheckCircle2,
   ChevronRight, CircleHelp, Clock3, Database, FileText, HeartPulse,
@@ -43,10 +45,18 @@ export default function Home() {
     setError("");
     setResult(null);
     try {
-      const response = await fetch(`/api/drugs/search?q=${encodeURIComponent(term)}`);
+      const response = await fetch(`${BASE_PATH}/data/drugs.json`);
+      if (!response.ok) throw new Error("의약품 데이터 파일을 불러오지 못했습니다.");
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "검색 중 오류가 발생했습니다.");
-      setResult(data);
+      const items: SearchResult[] = Array.isArray(data.items) ? data.items : [];
+      const normalized = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\\s·.,()_-]/g, "");
+      const needle = normalized(term);
+      const matches = items.filter((item) =>
+        normalized(item.name || "").includes(needle) ||
+        normalized(item.ingredient || "").includes(needle)
+      );
+      if (!matches.length) throw new Error("저장된 의약품 자료에서 검색 결과를 찾지 못했습니다. 데이터가 아직 수집되지 않았거나 검색어와 일치하는 품목이 없을 수 있습니다.");
+      setResult(matches[0]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "검색 결과를 불러오지 못했습니다.");
     } finally {
@@ -59,10 +69,16 @@ export default function Home() {
     if (!term) return;
     setStatQuery(term); setStatLoading(true); setStatError(""); setStatResults([]);
     try {
-      const response = await fetch(`/api/adverse/search?q=${encodeURIComponent(term)}&type=${statType}`);
+      const response = await fetch(`${BASE_PATH}/data/adr-search.json`);
+      if (!response.ok) throw new Error("이상사례 통계 파일을 불러오지 못했습니다.");
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "통계 검색에 실패했습니다.");
-      setStatResults(data.results || []); setStatNote(data.note || "");
+      const normalized = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\\s·.,()_-]/g, "");
+      const needle = normalized(term);
+      const matches = (data.items || []).filter((item: AdverseResult & { type: string }) =>
+        item.type === statType && normalized(item.name).includes(needle)
+      );
+      setStatResults(matches);
+      setStatNote("이 수치는 이상사례 보고 건수이며 약물과 증상 사이의 인과관계가 확정된 부작용 건수 또는 발생률을 의미하지 않습니다. 현재 자료는 연도별 상위 10개 항목만 포함합니다.");
     } catch (e) { setStatError(e instanceof Error ? e.message : "통계 검색에 실패했습니다."); }
     finally { setStatLoading(false); }
   }
