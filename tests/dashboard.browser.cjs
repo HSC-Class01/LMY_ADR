@@ -29,6 +29,19 @@ const server = http.createServer((request, response) => {
     // The charts and typography must remain usable without external font services.
     await page.route('https://fonts.googleapis.com/**', route => route.abort());
     await page.goto(base, { waitUntil: 'networkidle' });
+    if (errors.length) {
+      const { spawn } = require('node:child_process');
+      const dev = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'dev', '--hostname', '127.0.0.1', '--port', '3210'], {env: {...process.env, NEXT_PUBLIC_BASE_PATH:'/LMY_ADR'}, stdio: 'ignore'});
+      try {
+        for (let attempt=0;attempt<50;attempt++) {try {await fetch('http://127.0.0.1:3210/LMY_ADR/');break;}catch {await new Promise(resolve=>setTimeout(resolve,200));}}
+        const debug=await browser.newPage();
+        debug.on('console', msg=>{if(msg.type()==='error')console.log('DEV DIAGNOSTIC:',msg.text())});
+        debug.on('pageerror', error=>console.log('DEV PAGE ERROR:',error.message));
+        await debug.goto('http://127.0.0.1:3210/LMY_ADR/',{waitUntil:'networkidle'});
+        await debug.waitForTimeout(2000);
+        await debug.close();
+      } finally {dev.kill();}
+    }
     await page.getByRole('heading', { name: '데이터로 살펴보는 이상사례' }).waitFor();
     assert.match(await page.locator('.primary-metric').textContent(), /277,279/);
     await page.getByLabel('분석 연도', { exact: true }).selectOption('2021');
@@ -44,6 +57,8 @@ const server = http.createServer((request, response) => {
     await page.getByLabel('증상 또는 효능군 검색').fill('오심');
     await page.getByRole('button', { name: '통계 검색', exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll('.stats-results tbody tr').length === 7);
+    await page.getByLabel('증상 또는 효능군 검색').fill('발진');
+    assert.equal(await page.locator('.stats-results').count(), 0, 'editing a query must hide results for the previous query');
     await page.getByRole('button', { name: '효능군 검색', exact: true }).click();
     await page.getByLabel('증상 또는 효능군 검색').fill('없는자료테스트');
     await page.getByRole('button', { name: '통계 검색', exact: true }).click();

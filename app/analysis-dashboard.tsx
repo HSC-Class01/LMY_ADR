@@ -18,7 +18,7 @@ export default function AnalysisDashboard() {
   const symptoms = data.symptoms.filter(row => row.year === year);
   const classes = data.classes.filter(row => row.year === year);
   const records = kind === "symptom" ? data.symptoms : data.classes;
-  const names = Array.from(new Set(records.map(row => row.name))).sort((a, b) => a.localeCompare(b, "ko"));
+  const names = Array.from(new Set(records.map(row => row.name))).sort();
   const peak = data.annual.reduce((a, b) => b.total > a.total ? b : a);
   const largestReporter = current.reporters.reduce((a, b) => b.reports > a.reports ? b : a);
   const maxAnnual = Math.ceil(peak.total / 100000) * 100000;
@@ -83,7 +83,7 @@ export default function AnalysisDashboard() {
       <div className="trend-plot"><svg viewBox="0 0 720 248" role="img" aria-labelledby="trend-title trend-description"><title id="trend-title">{focus}의 연도별 보고 건수</title><desc id="trend-description">{series.map(row => `${row.year}년 ${row.item ? number(row.item.reports) + "건" : "상위 10개 밖 또는 미수록"}`).join(", ")}</desc>
         {[0, 0.5, 1].map(ratio => <g key={ratio}><line x1="64" y1={202 - ratio * 162} x2="652" y2={202 - ratio * 162} stroke="#e6ebf2" strokeDasharray="4 5" /><text x="54" y={206 - ratio * 162} textAnchor="end" className="axis-text">{number(Math.round(ratio * maxSeries))}</text></g>)}
         {segments.map((points, i) => <polyline key={i} points={points} fill="none" stroke="#2864e8" strokeWidth="3" strokeLinejoin="round" />)}
-        {series.map((row, i) => <g key={row.year}>{row.item && <><circle cx={point(i, row.item.reports).x} cy={point(i, row.item.reports).y} r="5" fill="#fff" stroke="#2864e8" strokeWidth="2.5"><title>{row.year}년: {number(row.item.reports)}건</title></circle><text x={point(i, row.item.reports).x} y={point(i, row.item.reports).y - 13} textAnchor="middle" className="point-text">{number(row.item.reports)}</text></>}<text x={64 + i * 98} y="228" textAnchor="middle" className="axis-text">{row.year}</text>{!row.item && <text x={64 + i * 98} y="193" textAnchor="middle" className="axis-text">미수록</text>}</g>)}
+        {series.map((row, i) => <g key={row.year}>{row.item && <><circle cx={point(i, row.item.reports).x} cy={point(i, row.item.reports).y} r="5" fill="#fff" stroke="#2864e8" strokeWidth="2.5"><title>{row.year}년: {number(row.item.reports)}건</title></circle><text x={point(i, row.item.reports).x + (i === 0 ? 8 : i === series.length - 1 ? -8 : 0)} y={point(i, row.item.reports).y - 13} textAnchor={i === 0 ? "start" : i === series.length - 1 ? "end" : "middle"} className="point-text">{number(row.item.reports)}</text></>}<text x={64 + i * 98} y="228" textAnchor="middle" className="axis-text">{row.year}</text>{!row.item && <text x={64 + i * 98} y="193" textAnchor="middle" className="axis-text">미수록</text>}</g>)}
       </svg></div>
       <div className="stats-table-wrap"><table className="stats-table trend-table"><caption className="sr-only">{focus}의 연간 건수와 순위</caption><thead><tr><th scope="col">연도</th>{series.map(row => <th scope="col" key={row.year}>{row.year}</th>)}</tr></thead><tbody><tr><th scope="row">보고 건수</th>{series.map(row => <td key={row.year}>{row.item ? number(row.item.reports) : "미수록"}</td>)}</tr><tr><th scope="row">순위</th>{series.map(row => <td key={row.year}>{row.item ? `${row.item.rank}위` : "—"}</td>)}</tr></tbody></table></div>
       <p className="chart-caption">미수록은 상위 10개 밖이거나 자료에 없는 경우입니다. 0건으로 처리하지 않으며 선도 연결하지 않습니다. ‘오심’과 ‘구역’, 해열·진통·소염제의 구두점 차이는 통일했습니다.</p>

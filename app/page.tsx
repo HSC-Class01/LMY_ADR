@@ -11,7 +11,7 @@ import {
   Pill, Search, ShieldAlert, Sparkles, X
 } from "lucide-react";
 
-type AdverseResult = { year: number; rank: number; name: string; reports: number };
+type AdverseResult = { year: number; rank: number; name: string; originalName?: string; reports: number };
 
 type SearchResult = {
   name?: string;
@@ -79,7 +79,7 @@ export default function Home() {
       const normalized = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\s·.,()_-]/g, "");
       const needle = normalized(term === "오심" ? "구역" : term);
       const matches = (data.items || []).filter((item: AdverseResult & { type: string }) =>
-        item.type === statType && (normalized(item.name).includes(needle) || normalized((item as AdverseResult & {originalName?: string}).originalName || "").includes(needle))
+        item.type === statType && (normalized(item.name).includes(needle) || normalized(item.originalName || "").includes(needle))
       );
       setStatResults(matches);
       setStatNote("이 수치는 이상사례 보고 건수이며 약물과 증상 사이의 인과관계가 확정된 부작용 건수 또는 발생률을 의미하지 않습니다. 현재 자료는 연도별 상위 10개 항목만 포함합니다.");
@@ -149,10 +149,10 @@ export default function Home() {
           {(statType === "symptom" ? ["두통", "구역", "발진", "소양증"] : ["항악성종양제", "백신류", "X선조영제"]).map((term) => <button key={term} onClick={() => searchAdverse(term)}>{term}</button>)}
         </div>
         {statError && <p className="stats-error">{statError}</p>}
-        {statResults.length > 0 && <div className="stats-results">
+        {statSearched && statResults.length > 0 && <div className="stats-results">
           <div className="stats-result-heading"><strong>“{statQuery}” 검색 결과</strong><span>{statResults.length}건 · 데이터 기준일 2025.12.31</span></div>
           <div className="stats-table-wrap"><table className="stats-table"><thead><tr><th>연도</th><th>항목</th><th>순위</th><th>보고 건수</th></tr></thead><tbody>
-            {statResults.map((item, index) => <tr key={`${item.year}-${item.name}-${index}`}><td>{item.year}</td><td>{(item as AdverseResult & {originalName?: string}).originalName || item.name}</td><td>{item.rank}위</td><td>{item.reports.toLocaleString("ko-KR")}건</td></tr>)}
+            {statResults.map((item, index) => <tr key={`${item.year}-${item.name}-${index}`}><td>{item.year}</td><td>{item.originalName || item.name}</td><td>{item.rank}위</td><td>{item.reports.toLocaleString("ko-KR")}건</td></tr>)}
           </tbody></table></div>
           <p className="stats-note">{statNote}</p>
         </div>}
