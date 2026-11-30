@@ -7,6 +7,8 @@ import {
   Pill, Search, ShieldAlert, Sparkles, X
 } from "lucide-react";
 
+type AdverseResult = { year: number; rank: number; name: string; reports: number };
+
 type SearchResult = {
   name?: string;
   ingredient?: string;
@@ -26,6 +28,12 @@ export default function Home() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("overview");
+  const [statQuery, setStatQuery] = useState("");
+  const [statType, setStatType] = useState<"symptom" | "class">("symptom");
+  const [statResults, setStatResults] = useState<AdverseResult[]>([]);
+  const [statNote, setStatNote] = useState("");
+  const [statError, setStatError] = useState("");
+  const [statLoading, setStatLoading] = useState(false);
 
   async function searchDrug(value = query) {
     const term = value.trim();
@@ -44,6 +52,19 @@ export default function Home() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function searchAdverse(value = statQuery) {
+    const term = value.trim();
+    if (!term) return;
+    setStatQuery(term); setStatLoading(true); setStatError(""); setStatResults([]);
+    try {
+      const response = await fetch(`/api/adverse/search?q=${encodeURIComponent(term)}&type=${statType}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "통계 검색에 실패했습니다.");
+      setStatResults(data.results || []); setStatNote(data.note || "");
+    } catch (e) { setStatError(e instanceof Error ? e.message : "통계 검색에 실패했습니다."); }
+    finally { setStatLoading(false); }
   }
 
   const tabs = [
@@ -84,6 +105,34 @@ export default function Home() {
           <button className="search-button" disabled={loading || !query.trim()}>{loading ? "검색 중..." : "의약품 검색"} <ArrowRight size={17} /></button>
         </form>
         <div className="popular"><span>빠른 검색</span>{["타이레놀", "이부프로펜", "아스피린", "항히스타민제"].map((term) => <button key={term} onClick={() => searchDrug(term)}>{term}</button>)}</div>
+      </section>
+
+      <section className="stats-search-section">
+        <div className="search-heading"><div><span className="section-kicker">ADVERSE EVENT DATA</span><h2>증상 또는 효능군으로 통계 검색</h2></div><span className="search-hint">2019~2025년 연도별 상위 10개 항목</span></div>
+        <div className="stats-controls">
+          <div className="stats-type" role="group" aria-label="통계 검색 종류">
+            <button className={statType === "symptom" ? "selected" : ""} onClick={() => { setStatType("symptom"); setStatResults([]); }}>증상 검색</button>
+            <button className={statType === "class" ? "selected" : ""} onClick={() => { setStatType("class"); setStatResults([]); }}>효능군 검색</button>
+          </div>
+          <form className="stats-search-box" onSubmit={(e) => { e.preventDefault(); searchAdverse(); }}>
+            <Search size={19} />
+            <input value={statQuery} onChange={(e) => setStatQuery(e.target.value)} placeholder={statType === "symptom" ? "예: 두통, 구역, 발진, 어지러움" : "예: 항악성종양제, 백신류"} aria-label="증상 또는 효능군 검색" />
+            <button className="search-button" disabled={statLoading || !statQuery.trim()}>{statLoading ? "검색 중..." : "통계 검색"} <ArrowRight size={16} /></button>
+          </form>
+        </div>
+        <div className="stats-examples">
+          <span>예시</span>
+          {(statType === "symptom" ? ["두통", "구역", "발진", "소양증"] : ["항악성종양제", "백신류", "X선조영제"]).map((term) => <button key={term} onClick={() => searchAdverse(term)}>{term}</button>)}
+        </div>
+        {statError && <p className="stats-error">{statError}</p>}
+        {statResults.length > 0 && <div className="stats-results">
+          <div className="stats-result-heading"><strong>“{statQuery}” 검색 결과</strong><span>{statResults.length}건 · 데이터 기준일 2025.12.31</span></div>
+          <div className="stats-table-wrap"><table className="stats-table"><thead><tr><th>연도</th><th>항목</th><th>순위</th><th>보고 건수</th></tr></thead><tbody>
+            {statResults.map((item, index) => <tr key={`${item.year}-${item.name}-${index}`}><td>{item.year}</td><td>{item.name}</td><td>{item.rank}위</td><td>{item.reports.toLocaleString("ko-KR")}건</td></tr>)}
+          </tbody></table></div>
+          <p className="stats-note">{statNote}</p>
+        </div>}
+        {statQuery && !statLoading && !statError && statResults.length === 0 && <p className="stats-empty">검색 결과가 없습니다. 현재 자료는 연도별 상위 10개 항목만 포함하므로 다른 검색어를 입력해 보세요.</p>}
       </section>
 
       {error && <section className="notice error-notice"><AlertTriangle size={19} /><div><strong>검색을 완료하지 못했습니다.</strong><p>{error}</p></div></section>}
