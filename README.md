@@ -15,7 +15,7 @@
 ## 자동화
 
 ### 데이터 수집
-`.github/workflows/collect-data.yml`이 매일 03:17 UTC(한국시간 03:17? 실제 실행시각은 UTC 기준) 실행되며 Actions 탭에서 수동 실행도 가능합니다. 현재 제품 허가정보 API가 연결되어 있습니다.
+`.github/workflows/collect-data.yml`이 매일 한국시간 03:17 (UTC 18:17) 실행되며 Actions 탭에서 수동 실행도 가능합니다. 현재 제품 허가정보 API가 연결되어 있습니다.
 
 필요한 GitHub Actions Secrets:
 - `DATA_GO_KR_API_KEY`: 공공데이터포털의 식품의약품안전처_의약품 제품 허가정보 인증키
