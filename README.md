@@ -100,6 +100,16 @@ NEXT_PUBLIC_BASE_PATH=/LMY_ADR npm run build
 - [ ] 상세 허가사항·용법·주의사항 데이터 보강
 - [ ] 배포 workflow 실제 성공 여부 확인
 
+
+## 검증 현황 (2026-11-30)
+
+- 계산·데이터 검증 테스트 5개 통과, TypeScript 검사와 정적 빌드 통과
+- Chromium 브라우저에서 연도 선택, 보고자 구성, 미수록 연도, 추이 단절, 오심·구역 검색, 검색어 변경 시 이전 결과 숨김, 데이터 다운로드, 390px 모바일 너비 검증 통과
+- 브라우저 런타임 오류 없음. 그래프 SVG 제목의 초기 렌더링 불일치 수정
+- **공개 배포는 대기 중**: [검증 실행](https://github.com/HSC-Class01/LMY_ADR/actions/runs/46338711506)의 Configure GitHub Pages 단계에서 404 발생. 저장소 API의 `has_pages=false` 확인
+- [저장소 Pages 설정](https://github.com/HSC-Class01/LMY_ADR/settings/pages)에서 Source를 **GitHub Actions**로 활성화한 뒤 실패한 배포 작업을 재실행해야 함
+- 배포 후 공개 페이지·분석 JSON·정적 파일의 HTTP 응답을 확인하는 단계까지 구성 완료
+
 ## 안전성 및 연구상 유의사항
 - 이상사례 보고 건수는 인과관계가 확정된 부작용 건수 또는 발생률과 동일하지 않습니다.
 - DUR 병용금기·주의는 공식 데이터에 근거해 제공해야 합니다.
