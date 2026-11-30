@@ -49,7 +49,7 @@ export default function Home() {
       if (!response.ok) throw new Error("의약품 데이터 파일을 불러오지 못했습니다.");
       const data = await response.json();
       const items: SearchResult[] = Array.isArray(data.items) ? data.items : [];
-      const normalized = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\\s·.,()_-]/g, "");
+      const normalized = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\s·.,()_-]/g, "");
       const needle = normalized(term);
       const matches = items.filter((item) =>
         normalized(item.name || "").includes(needle) ||
@@ -72,7 +72,7 @@ export default function Home() {
       const response = await fetch(`${BASE_PATH}/data/adr-search.json`);
       if (!response.ok) throw new Error("이상사례 통계 파일을 불러오지 못했습니다.");
       const data = await response.json();
-      const normalized = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\\s·.,()_-]/g, "");
+      const normalized = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\s·.,()_-]/g, "");
       const needle = normalized(term);
       const matches = (data.items || []).filter((item: AdverseResult & { type: string }) =>
         item.type === statType && normalized(item.name).includes(needle)
