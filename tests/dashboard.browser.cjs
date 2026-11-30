@@ -29,21 +29,9 @@ const server = http.createServer((request, response) => {
     // The charts and typography must remain usable without external font services.
     await page.route('https://fonts.googleapis.com/**', route => route.abort());
     await page.goto(base, { waitUntil: 'networkidle' });
-    if (errors.length) {
-      const { spawn } = require('node:child_process');
-      const dev = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'dev', '--hostname', '127.0.0.1', '--port', '3210'], {env: {...process.env, NEXT_PUBLIC_BASE_PATH:'/LMY_ADR'}, stdio: 'ignore'});
-      try {
-        for (let attempt=0;attempt<50;attempt++) {try {await fetch('http://127.0.0.1:3210/LMY_ADR/');break;}catch {await new Promise(resolve=>setTimeout(resolve,200));}}
-        const debug=await browser.newPage();
-        debug.on('console', msg=>{if(msg.type()==='error')console.log('DEV DIAGNOSTIC:',msg.text())});
-        debug.on('pageerror', error=>console.log('DEV PAGE ERROR:',error.message));
-        await debug.goto('http://127.0.0.1:3210/LMY_ADR/',{waitUntil:'networkidle'});
-        await debug.waitForTimeout(2000);
-        await debug.close();
-      } finally {dev.kill();}
-    }
     await page.getByRole('heading', { name: '데이터로 살펴보는 이상사례' }).waitFor();
     assert.match(await page.locator('.primary-metric').textContent(), /277,279/);
+    assert.equal(await page.locator('#trend-title').textContent(), '구역의 연도별 보고 건수');
     await page.getByLabel('분석 연도', { exact: true }).selectOption('2021');
     assert.match(await page.locator('.primary-metric').textContent(), /539,441/);
     assert.match(await page.locator('.reporter-summary').textContent(), /기타/);
