@@ -1,0 +1,29 @@
+name: Deploy medicine search API
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - ".github/workflows/deploy-worker.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy Cloudflare Worker and API secrets
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config worker/wrangler.toml
+          secrets: |
+            DATA_GO_KR_API_KEY
+            DATA_GO_KR_API_KEY2
+            DATA_GO_KR_API_KEY3
+        env:
+          DATA_GO_KR_API_KEY: ${{ secrets.DATA_GO_KR_API_KEY }}
+          DATA_GO_KR_API_KEY2: ${{ secrets.DATA_GO_KR_API_KEY2 }}
+          DATA_GO_KR_API_KEY3: ${{ secrets.DATA_GO_KR_API_KEY3 }}
