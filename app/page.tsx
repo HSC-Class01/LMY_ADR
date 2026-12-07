@@ -46,7 +46,7 @@ export default function Home() {
     }
     setQuery(term); setLoading(true); setError(""); setResult(null); setDrugResults([]);
     try {
-      const response = await fetch(`${DRUG_API_URL.replace(/\\/$/, "")}/api/search?mode=${encodeURIComponent(searchMode)}&q=${encodeURIComponent(term)}`);
+      const response = await fetch(`${DRUG_API_URL.replace(/\/$/, "")}/api/search?mode=${encodeURIComponent(searchMode)}&q=${encodeURIComponent(term)}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "식약처 의약품 정보를 불러오지 못했습니다.");
       const matches: SearchResult[] = Array.isArray(data.items) ? data.items : [];
@@ -124,7 +124,7 @@ export default function Home() {
           {query && <button type="button" className="clear-btn" onClick={() => { setQuery(""); setResult(null); setDrugResults([]); setError(""); }} aria-label="검색어 지우기"><X size={17} /></button>}
           <button className="search-button" disabled={loading || !query.trim() || !DRUG_API_URL}>{loading ? "검색 중..." : "검색하기"} <ArrowRight size={17} /></button>
         </form>
-        <div className="popular"><span>빠른 검색</span>{(searchMode === "symptom" ? ["발열", "두통", "복통", "근육통"] : searchMode === "name" ? ["타이레놀", "부루펜", "아스피린"] : ["아세트아미노펜", "이부프로펜"]).map((term) => <button key={term} disabled={!productCount} onClick={() => searchDrug(term)}>{term}</button>)}</div>
+        <div className="popular"><span>빠른 검색</span>{(searchMode === "symptom" ? ["발열", "두통", "복통", "근육통"] : searchMode === "name" ? ["타이레놀", "부루펜", "아스피린"] : ["아세트아미노펜", "이부프로펜"]).map((term) => <button key={term} disabled={!DRUG_API_URL} onClick={() => searchDrug(term)}>{term}</button>)}</div>
         <p className="search-data-note">증상 검색은 식약처 허가 효능·효과 문구와 일치하는 품목을 찾습니다. 이상사례 보고 건수는 약효나 개인별 적합성을 의미하지 않습니다.</p>
       </section>
 
