@@ -102,7 +102,7 @@ async function collectEasyDrugInfo() {
       name:pickAny(record,["itemName","ITEM_NAME","item_name"]),
       efficacy:pickAny(record,["efcyQesitm","EFCY_QESITM","efcy_qesitm"]),
       usage:pickAny(record,["useMethodQesitm","USE_METHOD_QESITM","use_method_qesitm"]),
-      warnings:pickAny(record,["atpnWarnQesitm","ATPN_WARN_QESITM","atpn_warn_qesitm"]) + (pickAny(record,["atpnQesitm","ATPN_QESITM","atpn_qesitm"]) ? "\\n" + pickAny(record,["atpnQesitm","ATPN_QESITM","atpn_qesitm"]) : ""),
+      warnings:pickAny(record,["atpnWarnQesitm","ATPN_WARN_QESITM","atpn_warn_qesitm"]) + (pickAny(record,["atpnQesitm","ATPN_QESITM","atpn_qesitm"]) ? "\n" + pickAny(record,["atpnQesitm","ATPN_QESITM","atpn_qesitm"]) : ""),
       interactions:pickAny(record,["intrcQesitm","INTRC_QESITM","intrc_qesitm"]),
       adverseEffects:pickAny(record,["seQesitm","SE_QESITM","se_qesitm"]),
       storage:pickAny(record,["depositMethodQesitm","DEPOSIT_METHOD_QESITM","deposit_method_qesitm"])
@@ -116,10 +116,10 @@ async function collectEasyDrugInfo() {
     });
     current.updatedAt = new Date().toISOString();
     current.efficacyCount = current.items.filter(item => Boolean(item.efficacy)).length;
-    await fs.writeFile(drugPath,JSON.stringify(current,null,2) + "\\n");
+    await fs.writeFile(drugPath,JSON.stringify(current,null,2) + "\n");
     await fs.writeFile(path.join(dataDir,"eyak.json"),JSON.stringify({
       source:"식품의약품안전처 의약품개요정보(e약은요)",updatedAt:new Date().toISOString(),count:details.length,items:all
-    },null,2) + "\\n");
+    },null,2) + "\n");
     console.log("Merged e약은요 details for " + current.efficacyCount + " medicine products (" + details.length + " detail records)");
   } catch (error) {
     console.warn("e약은요 수집을 건너뜁니다: " + (error instanceof Error ? error.message : String(error)));
