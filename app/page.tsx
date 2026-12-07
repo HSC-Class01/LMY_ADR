@@ -14,21 +14,17 @@ import {
 type AdverseResult = { year: number; rank: number; name: string; originalName?: string; reports: number };
 
 type SearchResult = {
-  name?: string;
-  ingredient?: string;
-  company?: string;
-  itemCode?: string;
-  efficacy?: string;
-  usage?: string;
-  warnings?: string;
-  interactions?: string;
-  adverseEffects?: string;
-  source?: string;
+  name?: string; ingredient?: string; company?: string; itemCode?: string;
+  efficacy?: string; usage?: string; warnings?: string; interactions?: string;
+  adverseEffects?: string; source?: string;
 };
+type SearchMode = "symptom" | "name" | "ingredient";
 
 export default function Home() {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<SearchResult | null>(null);
+  const [drugResults, setDrugResults] = useState<SearchResult[]>([]);
+  const [searchMode, setSearchMode] = useState<SearchMode>("symptom");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("overview");
@@ -44,10 +40,7 @@ export default function Home() {
   async function searchDrug(value = query) {
     const term = value.trim();
     if (!term) return;
-    setQuery(term);
-    setLoading(true);
-    setError("");
-    setResult(null);
+    setQuery(term); setLoading(true); setError(""); setResult(null); setDrugResults([]);
     try {
       const response = await fetch(`${BASE_PATH}/data/drugs.json`);
       if (!response.ok) throw new Error("의약품 데이터 파일을 불러오지 못했습니다.");
@@ -55,17 +48,33 @@ export default function Home() {
       const items: SearchResult[] = Array.isArray(data.items) ? data.items : [];
       const normalized = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\s·.,()_-]/g, "");
       const needle = normalized(term);
-      const matches = items.filter((item) =>
-        normalized(item.name || "").includes(needle) ||
-        normalized(item.ingredient || "").includes(needle)
-      );
-      if (!matches.length) throw new Error("저장된 의약품 자료에서 검색 결과를 찾지 못했습니다. 데이터가 아직 수집되지 않았거나 검색어와 일치하는 품목이 없을 수 있습니다.");
-      setResult(matches[0]);
+      const symptomTerms: Record<string, string[]> = {
+        "발열": ["발열", "해열", "열을 내림", "감기로 인한 발열"],
+        "열": ["발열", "해열", "열을 내림"],
+        "두통": ["두통"], "복통": ["복통", "배 아픔"], "소화불량": ["소화불량", "소화가 잘 되지 않음"],
+        "근육통": ["근육통"], "기침": ["기침"], "콧물": ["콧물"], "인후통": ["인후통", "목 통증"]
+      };
+      const terms = searchMode === "symptom" ? (symptomTerms[term] || [term]) : [term];
+      const matches = items.filter((item) => {
+        const name = normalized(item.name || ""), ingredient = normalized(item.ingredient || "");
+        const efficacy = normalized(item.efficacy || "");
+        if (searchMode === "name") return name.includes(needle);
+        if (searchMode === "ingredient") return ingredient.includes(needle);
+        return terms.some((candidate) => efficacy.includes(normalized(candidate)));
+      }).sort((a,b) => {
+        if (searchMode === "name") return Number(normalized(b.name || "").startsWith(needle)) - Number(normalized(a.name || "").startsWith(needle));
+        return (b.efficacy || "").length - (a.efficacy || "").length;
+      }).slice(0, 30);
+      if (!matches.length) {
+        if (searchMode === "symptom" && !items.some(item => Boolean(item.efficacy))) {
+          throw new Error("의약품 허가 목록은 수집되어 있지만 효능·효과 설명(e약은요)이 아직 수집되지 않았습니다. GitHub Actions의 데이터 수집을 실행하고 API 인증키 및 e약은요 API 이용 신청을 확인해 주세요.");
+        }
+        throw new Error(searchMode === "symptom" ? "해당 증상과 일치하는 허가 효능·효과를 찾지 못했습니다. 다른 표현으로 검색하거나 전문가에게 확인해 주세요." : "저장된 의약품 자료에서 검색 결과를 찾지 못했습니다.");
+      }
+      setDrugResults(matches); setResult(matches[0]); setActiveTab("overview");
     } catch (e) {
       setError(e instanceof Error ? e.message : "검색 결과를 불러오지 못했습니다.");
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   }
 
   async function searchAdverse(value = statQuery) {
@@ -118,18 +127,22 @@ export default function Home() {
 
       <AnalysisDashboard />
 
-      <details className="drug-search-details"><summary>의약품명·성분명 검색 <span>{productCount ? `${productCount.toLocaleString("ko-KR")}개 품목` : "데이터 미수집"}</span></summary>
-      <section className="search-section">
-        {!productCount && <p className="dataset-pending">의약품 허가정보 데이터가 아직 수집되지 않았습니다. 현재 이용 가능한 분석은 위 이상사례 통계입니다. DUR·e약은요 자료도 미수집 상태이며 병용 안전성을 조회할 수 없습니다.</p>}
-        <div className="search-heading"><div><span className="section-kicker">QUICK SEARCH</span><h2>어떤 의약품이 궁금하신가요?</h2></div><span className="search-hint">제품명 또는 성분명으로 검색</span></div>
+      <section className="search-section unified-search">
+        <div className="search-heading"><div><span className="section-kicker">MEDICINE FINDER</span><h2>증상이나 의약품을 검색하세요</h2></div><span className="search-hint">{productCount.toLocaleString("ko-KR")}개 허가 품목 데이터</span></div>
+        <div className="search-mode-tabs" role="group" aria-label="검색 방식">
+          <button className={searchMode === "symptom" ? "selected" : ""} onClick={() => { setSearchMode("symptom"); setResult(null); setDrugResults([]); setError(""); }}>증상으로 찾기</button>
+          <button className={searchMode === "name" ? "selected" : ""} onClick={() => { setSearchMode("name"); setResult(null); setDrugResults([]); setError(""); }}>의약품명으로 찾기</button>
+          <button className={searchMode === "ingredient" ? "selected" : ""} onClick={() => { setSearchMode("ingredient"); setResult(null); setDrugResults([]); setError(""); }}>성분으로 찾기</button>
+        </div>
         <form className="search-box" onSubmit={(e) => { e.preventDefault(); searchDrug(); }}>
           <Search size={21} />
-          <input disabled={!productCount} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="예: 타이레놀, 아세트아미노펜, 이부프로펜" aria-label="의약품명 검색" />
-          {query && <button type="button" className="clear-btn" onClick={() => { setQuery(""); setResult(null); setError(""); }} aria-label="검색어 지우기"><X size={17} /></button>}
-          <button className="search-button" disabled={loading || !query.trim() || !productCount}>{loading ? "검색 중..." : "의약품 검색"} <ArrowRight size={17} /></button>
+          <input disabled={!productCount} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchMode === "symptom" ? "예: 발열, 두통, 소화불량, 근육통" : searchMode === "name" ? "예: 타이레놀, 부루펜" : "예: 아세트아미노펜, 이부프로펜"} aria-label="의약품 검색" />
+          {query && <button type="button" className="clear-btn" onClick={() => { setQuery(""); setResult(null); setDrugResults([]); setError(""); }} aria-label="검색어 지우기"><X size={17} /></button>}
+          <button className="search-button" disabled={loading || !query.trim() || !productCount}>{loading ? "검색 중..." : "검색하기"} <ArrowRight size={17} /></button>
         </form>
-        <div className="popular"><span>빠른 검색</span>{["타이레놀", "이부프로펜", "아스피린", "항히스타민제"].map((term) => <button key={term} disabled={!productCount} onClick={() => searchDrug(term)}>{term}</button>)}</div>
-      </section></details>
+        <div className="popular"><span>빠른 검색</span>{(searchMode === "symptom" ? ["발열", "두통", "복통", "근육통"] : searchMode === "name" ? ["타이레놀", "부루펜", "아스피린"] : ["아세트아미노펜", "이부프로펜"]).map((term) => <button key={term} disabled={!productCount} onClick={() => searchDrug(term)}>{term}</button>)}</div>
+        <p className="search-data-note">증상 검색은 식약처 허가 효능·효과 문구와 일치하는 품목을 찾습니다. 이상사례 보고 건수는 약효나 개인별 적합성을 의미하지 않습니다.</p>
+      </section>
 
       <section className="stats-search-section">
         <div className="search-heading"><div><span className="section-kicker">ADVERSE EVENT DATA</span><h2>증상 또는 효능군으로 통계 검색</h2></div><span className="search-hint">2019~2025년 연도별 상위 10개 항목</span></div>
@@ -159,13 +172,19 @@ export default function Home() {
         {statSearched && !statLoading && !statError && statResults.length === 0 && <p className="stats-empty">검색 결과가 없습니다. 현재 자료는 연도별 상위 10개 항목만 포함하므로 다른 검색어를 입력해 보세요.</p>}
       </section>
 
+      {drugResults.length > 0 && <section className="drug-match-list">
+        <div className="stats-result-heading"><strong>“{query}” 검색 결과</strong><span>{drugResults.length}개 품목 · 최대 30개 표시</span></div>
+        {drugResults.map((item, index) => <button key={item.itemCode || item.name || index} className={result?.itemCode === item.itemCode ? "drug-match selected" : "drug-match"} onClick={() => { setResult(item); setActiveTab("overview"); }}>
+          <span className="drug-match-icon"><Pill size={18}/></span><span className="drug-match-copy"><strong>{item.name || "제품명 미상"}</strong><small>{item.ingredient || "성분 정보 미수록"}{item.company ? ` · ${item.company}` : ""}</small><small>{item.efficacy || "효능·효과 상세정보 미수록"}</small></span><ChevronRight size={17}/>
+        </button>)}
+      </section>}
       {error && <section className="notice error-notice"><AlertTriangle size={19} /><div><strong>검색을 완료하지 못했습니다.</strong><p>{error}</p></div></section>}
 
       {result && <section className="results-panel">
         <div className="result-title"><div><span className="section-kicker">DRUG PROFILE</span><h2>{result.name || query}</h2><p>{result.ingredient || "성분 정보 미수록"} {result.company ? `· ${result.company}` : ""}</p></div><span className="verified"><CheckCircle2 size={15} /> 데이터 조회 결과</span></div>
         <nav className="tabs">{tabs.map(([id, label]) => <button key={id} className={activeTab === id ? "active" : ""} onClick={() => setActiveTab(id)}>{label}</button>)}</nav>
         <div className="result-content">
-          {activeTab === "overview" && <InfoBlock icon={<Pill />} title="의약품 기본 정보" text={result.efficacy || "현재 데이터에 효능·효과 정보가 수록되어 있지 않습니다."} />}
+          {activeTab === "overview" && <><InfoBlock icon={<Pill />} title="의약품 기본 정보" text={result.efficacy || "현재 데이터에 효능·효과 정보가 수록되어 있지 않습니다."} /><p className="detail-meta">업체: {result.company || "정보 없음"} · 품목기준코드: {result.itemCode || "정보 없음"}</p></>}
           {activeTab === "adverse" && <InfoBlock icon={<Activity />} title="이상사례 정보" text={result.adverseEffects || "품목별 이상사례 원자료가 없어 이 제품의 증상이나 발생률을 산출할 수 없습니다. 위의 집계 통계는 제품별 결과가 아닙니다."} />}
           {activeTab === "interaction" && <InfoBlock icon={<ShieldAlert />} title="병용금기 및 병용주의" text={result.interactions || "현재 검색 기능에 연결된 DUR 정보가 없어 병용 안전성을 판단할 수 없습니다."} />}
           {activeTab === "caution" && <InfoBlock icon={<BookOpen />} title="복용 주의사항" text={result.warnings || result.usage || "현재 데이터에 복용법·주의사항이 수록되어 있지 않습니다. 공식 허가사항을 확인하세요."} />}
