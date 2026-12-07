@@ -13,7 +13,9 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy --config worker/wrangler.toml
+          workingDirectory: worker
+          wranglerVersion: "4.x"
+          command: deploy
           secrets: |
             DATA_GO_KR_API_KEY
             DATA_GO_KR_API_KEY2
