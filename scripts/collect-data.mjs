@@ -2,8 +2,15 @@ import fs from "node:fs/promises";
 import path from "node:path";
 const dataDir = path.join(process.cwd(), "public", "data");
 await fs.mkdir(dataDir, { recursive: true });
-const productKey = process.env.MFDS_API_KEY || process.env.DATA_GO_KR_API_KEY;
-if (!productKey) throw new Error("GitHub Secret MFDS_API_KEY가 없습니다. Settings > Secrets and variables > Actions에서 등록하세요.");
+const apiKeys = [...new Set([
+  process.env.MFDS_API_KEY,
+  process.env.DATA_GO_KR_API_KEY,
+  process.env.DATA_GO_KR_API_KEY2,
+  process.env.DATA_GO_KR_API_KEY3
+].map(value => (value || "").trim()).filter(Boolean))];
+if (!apiKeys.length) throw new Error("GitHub Actions Secrets에 공공데이터 API 키를 등록해야 합니다.");
+const productKey = apiKeys[0];
+let keyCursor = 0;
 const productEndpoint = "https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnInq08";
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 function findItems(payload) {
@@ -31,21 +38,34 @@ function normalizeProduct(record) {
   };
 }
 async function fetchJson(url) {
-  const response = await fetch(url, { headers:{accept:"application/json"} });
-  if (!response.ok) throw new Error("API 요청 실패: HTTP " + response.status);
-  const payload = await response.json();
-  const header = payload?.header ?? payload?.response?.header;
-  const code = String(header?.resultCode ?? header?.result_code ?? "00");
-  if (code !== "00" && code !== "0000") {
-    throw new Error("API 응답 오류 " + code + ": " + (header?.resultMsg ?? header?.result_msg ?? "공공데이터 API 오류"));
+  let lastError;
+  const start = keyCursor++ % apiKeys.length;
+  for (let attempt = 0; attempt < apiKeys.length; attempt++) {
+    const key = apiKeys[(start + attempt) % apiKeys.length];
+    const requestUrl = new URL(url);
+    requestUrl.searchParams.set("serviceKey", key);
+    try {
+      const response = await fetch(requestUrl, { headers:{accept:"application/json"} });
+      if (!response.ok) throw new Error("API 요청 실패: HTTP " + response.status);
+      const payload = await response.json();
+      const header = payload?.header ?? payload?.response?.header;
+      const resultCode = String(header?.resultCode ?? header?.result_code ?? "00");
+      if (resultCode !== "00" && resultCode !== "0000") {
+        throw new Error("API 응답 오류 " + resultCode + ": " + (header?.resultMsg ?? header?.result_msg ?? "공공데이터 API 오류"));
+      }
+      return payload;
+    } catch (error) {
+      lastError = error;
+      console.warn("API 키 " + (attempt + 1) + "/" + apiKeys.length + " 요청 실패: " + (error instanceof Error ? error.message : String(error)));
+    }
   }
-  return payload;
+  throw lastError ?? new Error("모든 공공데이터 API 키 요청 실패");
 }
 async function collectProducts() {
   const all = []; let totalCount = Infinity; const pageSize = 100;
   for (let page = 1; page <= 500 && all.length < totalCount; page++) {
     const url = new URL(productEndpoint);
-    url.search = new URLSearchParams({serviceKey:productKey,pageNo:String(page),numOfRows:String(pageSize),type:"json"}).toString();
+    url.search = new URLSearchParams({pageNo:String(page),numOfRows:String(pageSize),type:"json"}).toString();
     const payload = await fetchJson(url);
     const body = payload?.body ?? payload?.response?.body ?? payload;
     const total = Number(body?.totalCount ?? body?.total_count ?? 0);
@@ -67,7 +87,7 @@ async function collectOptional({endpoint,key,output,label}) {
   const all=[]; const pageSize=100;
   for (let page=1;page<=500;page++) {
     const url=new URL(endpoint);
-    url.search=new URLSearchParams({serviceKey:key,pageNo:String(page),numOfRows:String(pageSize),type:"json"}).toString();
+    url.search=new URLSearchParams({pageNo:String(page),numOfRows:String(pageSize),type:"json"}).toString();
     const payload=await fetchJson(url); const items=findItems(payload);
     if (!items.length) break; all.push(...items); if (items.length<pageSize) break; await sleep(250);
   }
@@ -85,7 +105,7 @@ async function collectEasyDrugInfo() {
   try {
     for (let page = 1; page <= 500 && all.length < totalCount; page++) {
       const url = new URL(endpoint);
-      url.search = new URLSearchParams({serviceKey:productKey,pageNo:String(page),numOfRows:String(pageSize),type:"json"}).toString();
+      url.search = new URLSearchParams({pageNo:String(page),numOfRows:String(pageSize),type:"json"}).toString();
       const payload = await fetchJson(url);
       const body = payload?.body ?? payload?.response?.body ?? payload;
       const total = Number(body?.totalCount ?? body?.total_count ?? 0);
