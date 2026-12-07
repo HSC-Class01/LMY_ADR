@@ -2,8 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 const dataDir = path.join(process.cwd(), "public", "data");
 await fs.mkdir(dataDir, { recursive: true });
-const productKey = process.env.DATA_GO_KR_API_KEY;
-if (!productKey) throw new Error("GitHub Secret DATA_GO_KR_API_KEY가 없습니다. Settings > Secrets and variables > Actions에서 등록하세요.");
+const productKey = process.env.MFDS_API_KEY || process.env.DATA_GO_KR_API_KEY;
+if (!productKey) throw new Error("GitHub Secret MFDS_API_KEY가 없습니다. Settings > Secrets and variables > Actions에서 등록하세요.");
 const productEndpoint = "https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnInq08";
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 function findItems(payload) {
