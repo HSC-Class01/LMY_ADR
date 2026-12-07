@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import AnalysisDashboard from "./analysis-dashboard";
-import analysis from "../public/data/adr-analysis.json";
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
 import {
