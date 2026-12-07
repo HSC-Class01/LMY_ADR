@@ -12,7 +12,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,6 +25,8 @@ jobs:
       - name: Collect medicine and safety data
         env:
           DATA_GO_KR_API_KEY: ${{ secrets.DATA_GO_KR_API_KEY }}
+          DATA_GO_KR_API_KEY2: ${{ secrets.DATA_GO_KR_API_KEY2 }}
+          DATA_GO_KR_API_KEY3: ${{ secrets.DATA_GO_KR_API_KEY3 }}
           MFDS_API_KEY: ${{ secrets.MFDS_API_KEY }}
           MFDS_DUR_API_URL: ${{ vars.MFDS_DUR_API_URL }}
           MFDS_EYAK_API_URL: ${{ vars.MFDS_EYAK_API_URL }}
