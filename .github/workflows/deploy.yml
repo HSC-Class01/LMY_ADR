@@ -31,6 +31,7 @@ jobs:
       - name: Build static site
         env:
           NEXT_PUBLIC_BASE_PATH: /LMY_ADR
+          NEXT_PUBLIC_DRUG_API_URL: ${{ vars.DRUG_API_URL }}
         run: npm run build
       - name: Install browser for dashboard verification
         run: npx playwright install --with-deps chromium
