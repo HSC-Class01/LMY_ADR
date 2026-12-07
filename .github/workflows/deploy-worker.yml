@@ -1,10 +1,5 @@
 name: Deploy medicine search API
 on:
-  push:
-    branches: [main]
-    paths:
-      - "worker/**"
-      - ".github/workflows/deploy-worker.yml"
   workflow_dispatch:
 permissions:
   contents: read
