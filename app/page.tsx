@@ -35,41 +35,25 @@ export default function Home() {
   const [statError, setStatError] = useState("");
   const [statLoading, setStatLoading] = useState(false);
   const [statSearched, setStatSearched] = useState(false);
-  const productCount = analysis.availability.find(item => item.file === "drugs.json")?.count || 0;
+  const DRUG_API_URL = process.env.NEXT_PUBLIC_DRUG_API_URL || "";
 
   async function searchDrug(value = query) {
     const term = value.trim();
     if (!term) return;
+    if (!DRUG_API_URL) {
+      setError("실시간 의약품 검색 API 주소가 아직 연결되지 않았습니다. 관리자 설정을 완료한 뒤 이용할 수 있습니다.");
+      return;
+    }
     setQuery(term); setLoading(true); setError(""); setResult(null); setDrugResults([]);
     try {
-      const response = await fetch(`${BASE_PATH}/data/drugs.json`);
-      if (!response.ok) throw new Error("의약품 데이터 파일을 불러오지 못했습니다.");
+      const response = await fetch(`${DRUG_API_URL.replace(/\\/$/, "")}/api/search?mode=${encodeURIComponent(searchMode)}&q=${encodeURIComponent(term)}`);
       const data = await response.json();
-      const items: SearchResult[] = Array.isArray(data.items) ? data.items : [];
-      const normalized = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\s·.,()_-]/g, "");
-      const needle = normalized(term);
-      const symptomTerms: Record<string, string[]> = {
-        "발열": ["발열", "해열", "열을 내림", "감기로 인한 발열"],
-        "열": ["발열", "해열", "열을 내림"],
-        "두통": ["두통"], "복통": ["복통", "배 아픔"], "소화불량": ["소화불량", "소화가 잘 되지 않음"],
-        "근육통": ["근육통"], "기침": ["기침"], "콧물": ["콧물"], "인후통": ["인후통", "목 통증"]
-      };
-      const terms = searchMode === "symptom" ? (symptomTerms[term] || [term]) : [term];
-      const matches = items.filter((item) => {
-        const name = normalized(item.name || ""), ingredient = normalized(item.ingredient || "");
-        const efficacy = normalized(item.efficacy || "");
-        if (searchMode === "name") return name.includes(needle);
-        if (searchMode === "ingredient") return ingredient.includes(needle);
-        return terms.some((candidate) => efficacy.includes(normalized(candidate)));
-      }).sort((a,b) => {
-        if (searchMode === "name") return Number(normalized(b.name || "").startsWith(needle)) - Number(normalized(a.name || "").startsWith(needle));
-        return (b.efficacy || "").length - (a.efficacy || "").length;
-      }).slice(0, 30);
+      if (!response.ok) throw new Error(data.error || "식약처 의약품 정보를 불러오지 못했습니다.");
+      const matches: SearchResult[] = Array.isArray(data.items) ? data.items : [];
       if (!matches.length) {
-        if (searchMode === "symptom" && !items.some(item => Boolean(item.efficacy))) {
-          throw new Error("의약품 허가 목록은 수집되어 있지만 효능·효과 설명(e약은요)이 아직 수집되지 않았습니다. GitHub Actions의 데이터 수집을 실행하고 API 인증키 및 e약은요 API 이용 신청을 확인해 주세요.");
-        }
-        throw new Error(searchMode === "symptom" ? "해당 증상과 일치하는 허가 효능·효과를 찾지 못했습니다. 다른 표현으로 검색하거나 전문가에게 확인해 주세요." : "저장된 의약품 자료에서 검색 결과를 찾지 못했습니다.");
+        throw new Error(searchMode === "symptom"
+          ? "해당 효능·효과 문구에서 검색 결과를 찾지 못했습니다. 다른 표현으로 검색해 보세요."
+          : "검색 결과가 없습니다. 제품명이나 성분명을 다시 확인해 주세요.");
       }
       setDrugResults(matches); setResult(matches[0]); setActiveTab("overview");
     } catch (e) {
@@ -128,7 +112,7 @@ export default function Home() {
       <AnalysisDashboard />
 
       <section className="search-section unified-search">
-        <div className="search-heading"><div><span className="section-kicker">MEDICINE FINDER</span><h2>증상이나 의약품을 검색하세요</h2></div><span className="search-hint">{productCount.toLocaleString("ko-KR")}개 허가 품목 데이터</span></div>
+        <div className="search-heading"><div><span className="section-kicker">MEDICINE FINDER</span><h2>증상이나 의약품을 검색하세요</h2></div><span className="search-hint">검색할 때 식약처 API 실시간 조회</span></div>
         <div className="search-mode-tabs" role="group" aria-label="검색 방식">
           <button className={searchMode === "symptom" ? "selected" : ""} onClick={() => { setSearchMode("symptom"); setResult(null); setDrugResults([]); setError(""); }}>증상으로 찾기</button>
           <button className={searchMode === "name" ? "selected" : ""} onClick={() => { setSearchMode("name"); setResult(null); setDrugResults([]); setError(""); }}>의약품명으로 찾기</button>
@@ -136,9 +120,9 @@ export default function Home() {
         </div>
         <form className="search-box" onSubmit={(e) => { e.preventDefault(); searchDrug(); }}>
           <Search size={21} />
-          <input disabled={!productCount} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchMode === "symptom" ? "예: 발열, 두통, 소화불량, 근육통" : searchMode === "name" ? "예: 타이레놀, 부루펜" : "예: 아세트아미노펜, 이부프로펜"} aria-label="의약품 검색" />
+          <input disabled={!DRUG_API_URL} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchMode === "symptom" ? "예: 발열, 두통, 소화불량, 근육통" : searchMode === "name" ? "예: 타이레놀, 부루펜" : "예: 아세트아미노펜, 이부프로펜"} aria-label="의약품 검색" />
           {query && <button type="button" className="clear-btn" onClick={() => { setQuery(""); setResult(null); setDrugResults([]); setError(""); }} aria-label="검색어 지우기"><X size={17} /></button>}
-          <button className="search-button" disabled={loading || !query.trim() || !productCount}>{loading ? "검색 중..." : "검색하기"} <ArrowRight size={17} /></button>
+          <button className="search-button" disabled={loading || !query.trim() || !DRUG_API_URL}>{loading ? "검색 중..." : "검색하기"} <ArrowRight size={17} /></button>
         </form>
         <div className="popular"><span>빠른 검색</span>{(searchMode === "symptom" ? ["발열", "두통", "복통", "근육통"] : searchMode === "name" ? ["타이레놀", "부루펜", "아스피린"] : ["아세트아미노펜", "이부프로펜"]).map((term) => <button key={term} disabled={!productCount} onClick={() => searchDrug(term)}>{term}</button>)}</div>
         <p className="search-data-note">증상 검색은 식약처 허가 효능·효과 문구와 일치하는 품목을 찾습니다. 이상사례 보고 건수는 약효나 개인별 적합성을 의미하지 않습니다.</p>
