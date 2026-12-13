@@ -17,13 +17,13 @@ type SearchResult = {
   efficacy?: string; usage?: string; warnings?: string; interactions?: string;
   adverseEffects?: string; source?: string;
 };
-type SearchMode = "symptom" | "name" | "ingredient";
+type SearchMode = "auto" | "symptom" | "name" | "ingredient";
 
 export default function Home() {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<SearchResult | null>(null);
   const [drugResults, setDrugResults] = useState<SearchResult[]>([]);
-  const [searchMode, setSearchMode] = useState<SearchMode>("symptom");
+  const [searchMode, setSearchMode] = useState<SearchMode>("auto");
   const [error, setError] = useState("");
   const [searchCorrection, setSearchCorrection] = useState("");
   const [loading, setLoading] = useState(false);
@@ -197,25 +197,22 @@ export default function Home() {
 
       <section className="search-section unified-search">
         <div className="search-heading"><div><span className="section-kicker">MEDICINE FINDER</span><h2>증상이나 의약품을 검색하세요</h2></div><span className="search-hint">검색할 때 식약처 API 실시간 조회</span></div>
-        <div className="search-mode-tabs" role="group" aria-label="검색 방식">
-          <button className={searchMode === "symptom" ? "selected" : ""} onClick={() => { setSearchMode("symptom"); setResult(null); setDrugResults([]); setError(""); }}>증상으로 찾기</button>
-          <button className={searchMode === "name" ? "selected" : ""} onClick={() => { setSearchMode("name"); setResult(null); setDrugResults([]); setError(""); }}>의약품명으로 찾기</button>
-          <button className={searchMode === "ingredient" ? "selected" : ""} onClick={() => { setSearchMode("ingredient"); setResult(null); setDrugResults([]); setError(""); }}>성분으로 찾기</button>
-        </div>
+        <div className="unified-search-intro"><span className="auto-search-badge"><Sparkles size={13}/> 자동 검색</span><span>의약품명 · 성분명 · 증상을 입력하면 검색 유형을 자동으로 판별합니다.</span></div>
         <form className="search-box" onSubmit={(e) => { e.preventDefault(); searchDrug(); }}>
           <Search size={21} />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchMode === "symptom" ? "예: 발열, 두통, 소화불량, 근육통" : searchMode === "name" ? "예: 타이레놀, 부루펜" : "예: 아세트아미노펜, 이부프로펜"} aria-label="의약품 검색" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="예: 타이레놀, 이부프로펜, 아세트아미노펜, 두통, 발열" aria-label="의약품 검색" />
           {query && <button type="button" className="clear-btn" onClick={() => { setQuery(""); setResult(null); setDrugResults([]); setError(""); }} aria-label="검색어 지우기"><X size={17} /></button>}
           <button className="search-button" disabled={loading || !query.trim()}>{loading ? "검색 중..." : "검색하기"} <ArrowRight size={17} /></button>
         </form>
-        <div className="popular"><span>빠른 검색</span>{(searchMode === "symptom" ? ["발열", "두통", "복통", "근육통"] : searchMode === "name" ? ["타이레놀", "부루펜", "아스피린"] : ["아세트아미노펜", "이부프로펜"]).map((term) => <button key={term} onClick={() => searchDrug(term)}>{term}</button>)}</div>
+        <div className="popular"><span>빠른 검색</span>{["두통", "발열", "타이레놀", "이부프로펜", "아세트아미노펜", "부루펜"].map((term) => <button key={term} onClick={() => { setQuery(term); searchDrug(term); }}>{term}</button>)}</div>
         {searchCorrection && <p className="search-data-note" role="status">{searchCorrection}</p>}
         {relatedTerms.length > 0 && <div className="popular related-searches"><span>연관 검색어</span>{relatedTerms.map((term) => <button key={term} type="button" onClick={() => { setQuery(term); const mode: SearchMode = ["두통","편두통","긴장성 두통","발열","해열","감기","근육통","기침","가래","인후통","소화불량","속쓰림","복통","콧물","코막힘","재채기","알레르기","가려움","발진","두드러기"].includes(term) ? "symptom" : ["이부프로펜","아세트아미노펜","덱시부프로펜","나프록센","살리실산","암브록솔","아세틸시스테인","오메프라졸","파모티딘","로라타딘","세티리진"].includes(term) ? "ingredient" : "name"; setSearchMode(mode); searchDrug(term); }}>{term}</button>)}</div>}
         <p className="search-data-note">증상 검색은 식약처 허가 효능·효과 문구와 일치하는 품목을 찾습니다. 이상사례 보고 건수는 약효나 개인별 적합성을 의미하지 않습니다.</p>
       </section>
 
-      <section className="stats-search-section">
-        <div className="search-heading"><div><span className="section-kicker">ADVERSE EVENT DATA</span><h2>증상 또는 효능군으로 통계 검색</h2></div><span className="search-hint">2019~2025년 연도별 상위 10개 항목</span></div>
+      <section className="stats-search-section secondary-data-section">
+        <div className="search-heading"><div><span className="section-kicker">RESEARCH DATA</span><h2>참고용 이상사례 통계</h2></div><span className="search-hint">의약품 검색을 보완하는 연구 자료</span></div>
+        <p className="search-data-note">통계는 서비스의 보조 자료입니다. 보고 건수는 인과관계가 확인된 부작용 건수나 발생률이 아닙니다.</p>
         <div className="stats-controls">
           <div className="stats-type" role="group" aria-label="통계 검색 종류">
             <button className={statType === "symptom" ? "selected" : ""} onClick={() => { setStatType("symptom"); setStatResults([]); setStatSearched(false); }}>증상 검색</button>
