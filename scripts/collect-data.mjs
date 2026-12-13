@@ -147,4 +147,49 @@ async function collectEasyDrugInfo() {
   }
 }
 await collectEasyDrugInfo();
-await collectOptional({endpoint:process.env.MFDS_DUR_API_URL,key:process.env.MFDS_API_KEY || productKey,output:"dur.json",label:"식품의약품안전처 DUR"});
+async function collectDur() {
+  const base = "https://apis.data.go.kr/1471000/DURPrdlstInfoService03/";
+  const operations = [
+    { operation:"getUsjntTabooInfoList", typeName:"병용금기", group:"interaction" },
+    { operation:"getSpcifyAgrdeTabooInfoList", typeName:"특정연령대금기", group:"caution" },
+    { operation:"getPwnmTabooInfoList", typeName:"임부금기", group:"caution" },
+    { operation:"getCpctyAtpnInfoList", typeName:"용량주의", group:"caution" },
+    { operation:"getMdctnPdAtpnInfoList", typeName:"투여기간주의", group:"caution" },
+    { operation:"getOdsnAtentInfoList", typeName:"노인주의", group:"caution" },
+    { operation:"getEfcyDplctInfoList", typeName:"효능군중복", group:"caution" },
+    { operation:"getSeobangjeongPartitnAtentInfoList", typeName:"분할주의", group:"caution" }
+  ];
+  const all = [];
+  for (const operation of operations) {
+    let pageCount = 0;
+    let totalCount = Infinity;
+    try {
+      for (let page = 1; page <= 500 && pageCount < totalCount; page++) {
+        const url = new URL(operation.operation, base);
+        url.search = new URLSearchParams({
+          pageNo:String(page), numOfRows:"100", type:"json", typeName:operation.typeName
+        }).toString();
+        const payload = await fetchJson(url);
+        const body = payload?.body ?? payload?.response?.body ?? payload;
+        const total = Number(body?.totalCount ?? body?.total_count ?? 0);
+        if (Number.isFinite(total) && total > 0) totalCount = total;
+        const records = findItems(payload);
+        if (!records.length) break;
+        all.push(...records.map(record => ({
+          ...record, _durType:operation.typeName, _durGroup:operation.group
+        })));
+        pageCount += records.length;
+        if (records.length < 100) break;
+        await sleep(250);
+      }
+      console.log(operation.typeName + ": collected " + pageCount + " records");
+    } catch (error) {
+      console.warn(operation.typeName + " collection skipped: " + (error instanceof Error ? error.message : String(error)));
+    }
+  }
+  await fs.writeFile(path.join(dataDir,"dur.json"),JSON.stringify({
+    source:"식품의약품안전처 DUR",updatedAt:new Date().toISOString(),count:all.length,items:all
+  },null,2) + "\n");
+  console.log("Saved " + all.length + " DUR records");
+}
+await collectDur();
