@@ -151,21 +151,45 @@ function doGet(e) {
     let raw = body.items && (body.items.item || body.items) || body.item || [];
     if (!Array.isArray(raw)) raw = raw ? [raw] : [];
 
-    // e약은요에 해당 품목이 없으면 의약품 제품 허가 상세정보에서 허가 문서 필드를 보완합니다.
-    if (mode === "detail" && raw.length === 0) {
+    // 선택한 품목은 e약은요 응답 유무와 관계없이 제품 허가 상세정보도 조회합니다.
+    // 기본정보 응답이 존재하더라도 상세 허가 문서 필드가 비어 있을 수 있기 때문입니다.
+    if (mode === "detail") {
       const detailEndpoint = "https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnDtlInq08";
+      let detailRecord = null;
+      let detailLastError = null;
       for (const key of keys) {
         try {
           const detailParams = { pageNo:"1", numOfRows:"10", type:"json", item_seq:q, serviceKey:key };
           const detailQuery = Object.keys(detailParams).map(k => encodeURIComponent(k) + "=" + encodeURIComponent(detailParams[k])).join("&");
           const detailResponse = UrlFetchApp.fetch(detailEndpoint + "?" + detailQuery, { muteHttpExceptions:true });
-          if (detailResponse.getResponseCode() < 200 || detailResponse.getResponseCode() >= 300) continue;
+          if (detailResponse.getResponseCode() < 200 || detailResponse.getResponseCode() >= 300) {
+            detailLastError = new Error("상세 허가정보 HTTP " + detailResponse.getResponseCode());
+            continue;
+          }
           const detailPayload = JSON.parse(detailResponse.getContentText());
+          const detailHeader = detailPayload.header || (detailPayload.response && detailPayload.response.header) || {};
+          const detailCode = String(detailHeader.resultCode || detailHeader.result_code || "00");
+          if (detailCode !== "00" && detailCode !== "0000") {
+            detailLastError = new Error(detailHeader.resultMsg || detailHeader.result_msg || "상세 허가정보 응답 오류 " + detailCode);
+            continue;
+          }
           const detailBody = detailPayload.body || (detailPayload.response && detailPayload.response.body) || detailPayload;
           let detailRaw = detailBody.items && (detailBody.items.item || detailBody.items) || detailBody.item || [];
           if (!Array.isArray(detailRaw)) detailRaw = detailRaw ? [detailRaw] : [];
-          if (detailRaw.length) { raw = detailRaw; break; }
-        } catch (detailError) { /* 다음 인증키로 재시도 */ }
+          detailRecord = detailRaw.find(item => String(item.item_seq || item.ITEM_SEQ || item.itemSeq || "") === String(q)) || detailRaw[0] || null;
+          if (detailRecord) break;
+        } catch (detailError) { detailLastError = detailError; }
+      }
+      if (detailRecord) {
+        const baseRecord = raw.find(item => String(item.itemSeq || item.ITEM_SEQ || item.item_seq || "") === String(q)) || raw[0] || {};
+        // 상세 응답의 값이 존재하면 기본 응답보다 우선하되, 빈 값으로 기존 값을 덮어쓰지 않습니다.
+        const merged = {...baseRecord};
+        Object.keys(detailRecord).forEach(key => {
+          if (detailRecord[key] !== undefined && detailRecord[key] !== null && String(detailRecord[key]).trim() !== "") merged[key] = detailRecord[key];
+        });
+        raw = [merged];
+      } else if (!raw.length && detailLastError) {
+        throw detailLastError;
       }
     }
     const get = (o, names) => {
