@@ -48,8 +48,6 @@ const items = sourceItems.map(record => {
     storage: String(record.storage || "").trim() || detail.storage || "",
     openDate: String(record.openDate || "").trim() || detail.openDate || "",
     updateDate: String(record.updateDate || "").trim() || detail.updateDate || "",
-    durInteractions: (durByCode.get(itemCode)?.interaction || []).join("\n\n"),
-    durCautions: (durByCode.get(itemCode)?.caution || []).join("\n\n"),
     source: record.source || "식품의약품안전처 의약품 허가정보"
   };
   return Object.fromEntries(Object.entries(item).filter(([, value]) => value !== ""));
