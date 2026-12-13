@@ -192,6 +192,59 @@ function doGet(e) {
         throw detailLastError;
       }
     }
+    // 선택 품목의 DUR 정보를 조회합니다. 병용금기 및 복용 관련 주의 유형은 공식 DUR API에서 별도 조회합니다.
+    let durInteractions = [];
+    let durCautions = [];
+    if (mode === "detail") {
+      const durEndpoint = "https://apis.data.go.kr/1471000/DURPrdlstInfoService03/";
+      const durOperations = [
+        {operation:"getUsjntTabooInfoList", typeName:"병용금기", group:"interaction"},
+        {operation:"getSpcifyAgrdeTabooInfoList", typeName:"특정연령대금기", group:"caution"},
+        {operation:"getPwnmTabooInfoList", typeName:"임부금기", group:"caution"},
+        {operation:"getCpctyAtpnInfoList", typeName:"용량주의", group:"caution"},
+        {operation:"getMdctnPdAtpnInfoList", typeName:"투여기간주의", group:"caution"},
+        {operation:"getOdsnAtpnInfoList", typeName:"노인주의", group:"caution"},
+        {operation:"getEfcyDplctInfoList", typeName:"효능군중복", group:"caution"},
+        {operation:"getSeobangjeongPartitnAtentInfoList", typeName:"분할주의", group:"caution"}
+      ];
+      durOperations.forEach(operation => {
+        let records = [];
+        for (const key of keys) {
+          try {
+            const durParams = {pageNo:"1", numOfRows:"100", type:"json", itemSeq:q, typeName:operation.typeName, serviceKey:key};
+            const durQuery = Object.keys(durParams).map(k => encodeURIComponent(k) + "=" + encodeURIComponent(durParams[k])).join("&");
+            const durResponse = UrlFetchApp.fetch(durEndpoint + operation.operation + "?" + durQuery, {muteHttpExceptions:true});
+            if (durResponse.getResponseCode() < 200 || durResponse.getResponseCode() >= 300) continue;
+            const durPayload = JSON.parse(durResponse.getContentText());
+            const durHeader = durPayload.header || (durPayload.response && durPayload.response.header) || {};
+            const durCode = String(durHeader.resultCode || durHeader.result_code || "00");
+            if (durCode !== "00" && durCode !== "0000") continue;
+            const durBody = durPayload.body || (durPayload.response && durPayload.response.body) || durPayload;
+            let list = durBody.items && (durBody.items.item || durBody.items) || durBody.item || [];
+            if (!Array.isArray(list)) list = list ? [list] : [];
+            records = list.filter(record => {
+              const seq = String(record.ITEM_SEQ || record.itemSeq || record.item_seq || "");
+              return !seq || seq === String(q);
+            });
+            break;
+          } catch (durError) {}
+        }
+        const summaries = records.map(record => {
+          const getField = names => {
+            for (const name of names) if (record[name] !== undefined && record[name] !== null && String(record[name]).trim()) return String(record[name]).trim();
+            return "";
+          };
+          const otherDrug = getField(["MIXTURE_ITEM_NAME","mixtureItemName","MIXTURE_INGR_KOR_NAME","mixtureIngrKorName"]);
+          const ingredient = getField(["INGR_KOR_NAME","ingrKorName","MAIN_INGR","mainIngr"]);
+          const reason = getField(["PROHBT_CONTENT","prohbtContent","REMARK","remark"]);
+          const title = operation.group === "interaction" ? (otherDrug ? "병용금기 상대 품목: " + otherDrug : "병용금기") : operation.typeName;
+          return [title, ingredient ? "대상 성분: " + ingredient : "", reason ? "내용: " + reason : ""].filter(Boolean).join("\n");
+        }).filter(Boolean);
+        if (operation.group === "interaction") durInteractions = durInteractions.concat(summaries);
+        else durCautions = durCautions.concat(summaries);
+      });
+    }
+
     const get = (o, names) => {
       for (const n of names) if (o[n] !== undefined && o[n] !== null && String(o[n]).trim()) return String(o[n]).trim();
       return "";
@@ -205,7 +258,9 @@ function doGet(e) {
       usage:get(o,["useMethodQesitm","USE_METHOD_QESITM","use_method_qesitm","UD_DOC_DATA","ud_doc_data"]),
       warnings:get(o,["atpnWarnQesitm","ATPN_WARN_QESITM","atpn_warn_qesitm"]),
       precautions:[get(o,["atpnQesitm","ATPN_QESITM","atpn_qesitm"]),get(o,["NB_DOC_DATA","nb_doc_data"])].filter(Boolean).join("\n"),
-      interactions:get(o,["intrcQesitm","INTRC_QESITM","intrc_qesitm","INTRC_DOC_DATA","intrc_doc_data"]),
+      interactions:get(o,["intrcQesitm","INTRC_QESITM","intrc_qesitm","INTRC_DOC_DATA","intrc_doc_data","INTRC_DOC","intrc_doc"]),
+      durInteractions:mode === "detail" ? durInteractions.join("\n\n") : "",
+      durCautions:mode === "detail" ? durCautions.join("\n\n") : "",
       adverseEffects:get(o,["seQesitm","SE_QESITM","se_qesitm","SE_DOC_DATA","se_doc_data"]),
       storage:get(o,["depositMethodQesitm","DEPOSIT_METHOD_QESITM","deposit_method_qesitm","STORAGE_METHOD","storage_method"]),
       openDate:get(o,["openDe","OPEN_DE","open_de"]),
