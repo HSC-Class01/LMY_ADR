@@ -51,6 +51,25 @@ const server = http.createServer((request, response) => {
     await page.getByLabel('증상 또는 효능군 검색').fill('없는자료테스트');
     await page.getByRole('button', { name: '통계 검색', exact: true }).click();
     await page.locator('.stats-empty').waitFor();
+    // The medicine finder must work entirely from the generated static catalog.
+    assert.equal((await page.request.get(base + 'data/drug-catalog.json')).status(), 200);
+    await page.getByLabel('의약품 검색').fill('타이레놀');
+    await page.locator('.search-box button.search-button').click();
+    await page.locator('.drug-match').first().waitFor({ timeout: 20000 });
+    await page.locator('.drug-match').first().click();
+    await page.locator('.results-panel .result-title h2').waitFor();
+    assert.match(await page.locator('.results-panel .result-title h2').textContent(), /타이레놀/);
+
+    await page.getByLabel('의약품 검색').fill('아세트아미노펜');
+    await page.locator('.search-box button.search-button').click();
+    await page.locator('.drug-match').first().waitFor({ timeout: 20000 });
+    assert.ok(await page.locator('.drug-match').count() > 0, 'ingredient search should return products');
+
+    await page.getByLabel('의약품 검색').fill('두통');
+    await page.locator('.search-box button.search-button').click();
+    await page.locator('.drug-match').first().waitFor({ timeout: 20000 });
+    assert.ok(await page.locator('.drug-match').count() > 0, 'symptom search should return products');
+
     for (const file of ['adr-analysis.json', 'adr-search.json', 'adr-annual-total-2025-12-31.csv', 'adr-symptoms-2025-12-31.csv', 'adr-efficacy-groups-2025-12-31.csv']) {
       assert.equal((await page.request.get(base + 'data/' + file)).status(), 200);
     }
@@ -61,7 +80,7 @@ const server = http.createServer((request, response) => {
     await page.screenshot({ path: 'test-results/mobile.png', fullPage: true });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'mobile page overflow');
     assert.deepEqual(errors, []);
-    console.log('PASS: year selection, reporter mix, missing years, separated trend lines, alias search, empty search, data URLs, mobile layout; no browser errors.');
+    console.log('PASS: dashboard checks, static drug-name/ingredient/symptom search, product detail selection, data URLs, mobile layout; no browser errors.');
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));
