@@ -59,8 +59,11 @@ const server = http.createServer((request, response) => {
     await page.locator('.drug-match').first().click();
     await page.locator('.results-panel .result-title h2').waitFor();
     assert.match(await page.locator('.results-panel .result-title h2').textContent(), /타이레놀/);
+    await page.getByRole('button', { name: '상호작용', exact: true }).click();
     await page.getByText('식약처 DUR 병용금기', { exact: true }).waitFor();
+    await page.getByRole('button', { name: '복용 주의', exact: true }).click();
     await page.getByText('식약처 DUR 복용 주의', { exact: true }).waitFor();
+    await page.getByRole('button', { name: '핵심 정보', exact: true }).click();
 
     await page.getByLabel('의약품 검색').fill('아세트아미노펜');
     await page.locator('.search-box button.search-button').click();
