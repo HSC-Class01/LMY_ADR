@@ -93,7 +93,7 @@ export default function Home() {
       const target = normalizeCatalogTerm(ingredient);
       const matches = catalog.filter(candidate => {
         const candidateIngredient = normalizeCatalogTerm(String(candidate.ingredient || ""));
-        return candidateIngredient.includes(target) || target.includes(candidateIngredient);
+        return Boolean(candidateIngredient) && (candidateIngredient.includes(target) || target.includes(candidateIngredient));
       }).filter(candidate => candidate.itemCode !== item.itemCode).slice(0, 12);
       setIngredientProducts(matches);
     } catch { setIngredientProducts([]); }
@@ -136,9 +136,9 @@ export default function Home() {
     const compact = normalizeCatalogTerm;
     const compactTerm = compact(originalTerm);
     const aliases: Record<string, string> = {
-      "어지럼증":"어지러움", "어지럼":"어지러움", "현기증":"어지러움",
+      "어지럼증":"어지러움", "어지럼":"어지러움", "현기증":"어지러움", "어지러움증":"어지러움", "두통증":"두통", "발열증상":"발열",
       "메스꺼움":"구역", "울렁거림":"구역", "오심":"구역", "구역질":"구역",
-      "토함":"구토", "토했어요":"구토", "열":"발열", "열남":"발열",
+      "토함":"구토", "토했어요":"구토", "토할것같음":"구역", "열":"발열", "열남":"발열",
       "기관지천식":"천식", "류마티양관절염":"류마티스 관절염", "류마티스성관절염":"류마티스 관절염",
       "코막힘":"비염", "재채기":"비염", "코가막힘":"비염",
       "해열진통제":"해열", "해열제":"해열", "진통제":"통증", "소염진통제":"염증",
