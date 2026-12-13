@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AnalysisDashboard from "./analysis-dashboard";
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
@@ -21,6 +21,7 @@ type SearchResult = {
 type SearchMode = "auto" | "symptom" | "name" | "ingredient";
 
 export default function Home() {
+  const selectionRequest = useRef(0);
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<SearchResult | null>(null);
   const [drugResults, setDrugResults] = useState<SearchResult[]>([]);
@@ -97,22 +98,35 @@ export default function Home() {
         script.src = `${DRUG_API_URL}${DRUG_API_URL.includes("?") ? "&" : "?"}${params.toString()}`;
         document.body.appendChild(script);
       });
-      const detail = Array.isArray(data.items) ? data.items.find(x => x.itemCode === itemCode) || data.items[0] : undefined;
+      // 상세 응답은 반드시 선택한 품목기준코드와 일치해야 합니다.
+      // 코드가 없거나 다른 품목이면 첫 번째 결과를 대신 사용하지 않습니다.
+      const detail = Array.isArray(data.items)
+        ? data.items.find(x => String(x.itemCode || "").trim() === String(itemCode).trim())
+        : undefined;
       if (!detail) return item;
-      return {
-        ...item,
-        ...Object.fromEntries(Object.entries(detail).filter(([key, value]) => key !== "name" && key !== "company" && key !== "itemCode" && value !== undefined && value !== null && String(value).trim() !== ""))
-      };
+
+      // 검색 결과에 이미 값이 있으면 상세 API의 빈 값/불완전한 값으로 덮어쓰지 않습니다.
+      const merged: SearchResult = { ...item };
+      for (const [key, value] of Object.entries(detail)) {
+        if (["name", "company", "itemCode"].includes(key)) continue;
+        const currentValue = (merged as any)[key];
+        const hasCurrentValue = currentValue !== undefined && currentValue !== null && String(currentValue).trim() !== "";
+        const hasDetailValue = value !== undefined && value !== null && String(value).trim() !== "";
+        if (!hasCurrentValue && hasDetailValue) (merged as any)[key] = value;
+      }
+      return merged;
     } catch {
       return item;
     }
   }
 
   async function selectDrug(item: SearchResult) {
+    const requestId = ++selectionRequest.current;
     setResult(item);
     setActiveTab("overview");
     const [detail] = await Promise.all([loadDrugDetail(item), loadIngredientMatches(item)]);
-    setResult(detail);
+    // 사용자가 그 사이 다른 약을 선택했다면 이전 요청의 늦은 응답은 무시합니다.
+    if (requestId === selectionRequest.current) setResult(detail);
   }
 
   async function searchDrug(value = query) {
@@ -409,9 +423,9 @@ function cleanOfficialText(value?: string) {
 
 function makePlainSummary(item: SearchResult) {
   const compact = (value: string) => value.replace(/\s+/g, " ").trim();
-  const efficacy = item.efficacy ? compact(standardizeMedicalTerms(item.efficacy)).slice(0, 180) : "효능·효과 설명이 조회되지 않았습니다.";
-  const usage = item.usage ? compact(standardizeMedicalTerms(item.usage)).slice(0, 140) : "용법·용량은 공식 허가사항에서 확인해야 합니다.";
-  const warnings = item.warnings || item.precautions ? compact(standardizeMedicalTerms([item.warnings,item.precautions].filter(Boolean).join(" "))).slice(0, 140) : "주의사항 정보가 비어 있어 공식 허가사항 확인이 필요합니다.";
+  const efficacy = item.efficacy ? compact(standardizeMedicalTerms(item.efficacy)) : "효능·효과 설명이 조회되지 않았습니다.";
+  const usage = item.usage ? compact(standardizeMedicalTerms(item.usage)) : "용법·용량은 공식 허가사항에서 확인해야 합니다.";
+  const warnings = item.warnings || item.precautions ? compact(standardizeMedicalTerms([item.warnings,item.precautions].filter(Boolean).join(" "))) : "주의사항 정보가 비어 있어 공식 허가사항 확인이 필요합니다.";
   return `이 약의 효능·효과: ${efficacy}\n\n복용 방법: ${usage}\n\n주의할 점: ${warnings}`;
 }
 
