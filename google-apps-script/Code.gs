@@ -53,11 +53,40 @@ function saveOfficialTerms(items) {
 
 function doGet(e) {
   const q = String((e && e.parameter && e.parameter.q) || "").trim().slice(0, 80);
-  const mode = String((e && e.parameter && e.parameter.mode) || "symptom");
+  let mode = String((e && e.parameter && e.parameter.mode) || "auto");
   const callback = String((e && e.parameter && e.parameter.callback) || "");
   try {
     if (mode === "terms") return jsonOutput({count:getSharedTerms().length, terms:getSharedTerms()}, callback);
     if (!q) throw new Error("검색어를 입력해 주세요.");
+    let apiQuery = q;
+    let requiredIngredient = "";
+    if (mode === "auto") {
+      const compact = value => String(value || "").toLocaleLowerCase("ko-KR").replace(/[\\s·.,()_-]/g, "");
+      const normalized = compact(q);
+      const shared = getSharedTerms();
+      const exact = shared.find(item => compact(item.term) === normalized);
+      if (exact) {
+        mode = exact.mode;
+      } else {
+        const symptoms = ["두통","편두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","어지러움","발진","가려움","알레르기","두드러기","관절통","치통","생리통","멀미","불면","피로","해열","감기"];
+        const ingredients = ["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","살리실산","레바미피드","돔페리돈"];
+        const brands = {"타이레놀":"아세트아미노펜","부루펜":"이부프로펜","애드빌":"이부프로펜","탁센":"나프록센"};
+        const symptom = symptoms.find(term => normalized.includes(compact(term)));
+        const ingredient = ingredients.find(term => normalized.includes(compact(term))) ||
+          shared.find(item => item.mode === "ingredient" && normalized.includes(compact(item.term)))?.term ||
+          Object.keys(brands).find(term => normalized.includes(compact(term)));
+        if (symptom) {
+          mode = "symptom";
+          apiQuery = symptom;
+          requiredIngredient = ingredient ? (brands[ingredient] || ingredient) : "";
+        } else if (ingredient) {
+          mode = "ingredient";
+          apiQuery = brands[ingredient] || ingredient;
+        } else {
+          mode = "name";
+        }
+      }
+    }
     if (!["symptom", "name", "ingredient"].includes(mode)) throw new Error("지원하지 않는 검색 방식입니다.");
     const props = PropertiesService.getScriptProperties();
     const keys = ["MFDS_API_KEY", "DATA_GO_KR_API_KEY", "DATA_GO_KR_API_KEY2", "DATA_GO_KR_API_KEY3"]
@@ -66,9 +95,9 @@ function doGet(e) {
 
     const params = { pageNo: "1", numOfRows: "30", type: "json" };
     let endpoint = EASY_API;
-    if (mode === "symptom") params.efcyQesitm = q;
-    else if (mode === "name") params.itemName = q;
-    else { endpoint = PRODUCT_API; params.item_ingr_name = q; }
+    if (mode === "symptom") params.efcyQesitm = apiQuery;
+    else if (mode === "name") params.itemName = apiQuery;
+    else { endpoint = PRODUCT_API; params.item_ingr_name = apiQuery; }
 
     let payload, lastError;
     for (const key of keys) {
@@ -106,7 +135,10 @@ function doGet(e) {
       adverseEffects:get(o,["seQesitm","SE_QESITM","se_qesitm"]),
       source:mode === "ingredient" ? "식품의약품안전처 의약품 제품 허가정보" : "식품의약품안전처 의약품개요정보(e약은요)"
     })).filter(x => x.name);
-    const unique = Object.values(items.reduce((acc,x) => { acc[x.itemCode || x.name] = x; return acc; }, {})).slice(0,30);
+    const filtered = requiredIngredient
+      ? items.filter(item => String(item.ingredient || "").toLocaleLowerCase("ko-KR").includes(requiredIngredient.toLocaleLowerCase("ko-KR")))
+      : items;
+    const unique = Object.values(filtered.reduce((acc,x) => { acc[x.itemCode || x.name] = x; return acc; }, {})).slice(0,30);
     saveOfficialTerms(unique);
     return jsonOutput({query:q, mode:mode, count:unique.length, items:unique}, callback);
   } catch (err) {
