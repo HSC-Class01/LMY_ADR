@@ -203,7 +203,7 @@ function doGet(e) {
         {operation:"getPwnmTabooInfoList", typeName:"임부금기", group:"caution"},
         {operation:"getCpctyAtpnInfoList", typeName:"용량주의", group:"caution"},
         {operation:"getMdctnPdAtpnInfoList", typeName:"투여기간주의", group:"caution"},
-        {operation:"getOdsnAtpnInfoList", typeName:"노인주의", group:"caution"},
+        {operation:"getOdsnAtentInfoList", typeName:"노인주의", group:"caution"},
         {operation:"getEfcyDplctInfoList", typeName:"효능군중복", group:"caution"},
         {operation:"getSeobangjeongPartitnAtentInfoList", typeName:"분할주의", group:"caution"}
       ];
