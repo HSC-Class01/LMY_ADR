@@ -40,7 +40,7 @@ export default function Home() {
   async function searchDrug(value = query) {
     const originalTerm = value.trim();
     if (!originalTerm) return;
-    const normalizeSearch = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\\s·.,()_\\-]/g, "");
+    const normalizeSearch = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\s·.,()_-]/g, "");
     const compactTerm = normalizeSearch(originalTerm);
     const knownTerms: Array<{ term: string; mode: SearchMode }> = [
       ...["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","타이레놀","부루펜","애드빌","탁센","게보린","펜잘","판콜","판피린"].map(term => ({term, mode: term === "이부프로펜" || term === "아세트아미노펜" || term === "아스피린" || term === "나프록센" || term === "덱시부프로펜" || term === "로라타딘" || term === "세티리진" || term === "펙소페나딘" || term === "파모티딘" || term === "오메프라졸" || term === "판토프라졸" || term === "암브록솔" || term === "아세틸시스테인" ? "ingredient" as SearchMode : "name" as SearchMode })),
@@ -72,7 +72,7 @@ export default function Home() {
     const corrected = aliasTarget || fuzzyTarget?.term;
     const term = corrected || originalTerm;
     const lookupMode: SearchMode = aliasTarget
-      ? (["이부프로펜"].includes(aliasTarget) ? "ingredient" : searchMode)
+      ? (knownTerms.find(item => item.term === aliasTarget)?.mode || searchMode)
       : fuzzyTarget?.mode || searchMode;
     setSearchCorrection(corrected && normalizeSearch(term)!==compactTerm ? `“${originalTerm}”을(를) “${term}”으로 보정해 ${lookupMode==="symptom"?"증상":"의약품"} 검색했어요.` : "");
     if (!DRUG_API_URL) {
