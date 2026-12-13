@@ -65,28 +65,31 @@ function doGet(e) {
       const normalized = compact(q);
       const shared = getSharedTerms();
       const exact = shared.find(item => compact(item.term) === normalized);
-      if (exact) {
+      const symptoms = ["두통","편두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","어지러움","발진","가려움","알레르기","두드러기","관절통","치통","생리통","멀미","불면","피로","해열","감기"];
+      const ingredients = ["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","살리실산","레바미피드","돔페리돈"];
+      const brands = {"타이레놀":"아세트아미노펜","부루펜":"이부프로펜","애드빌":"이부프로펜","탁센":"나프록센"};
+      const symptom = symptoms.find(term => normalized.includes(compact(term)));
+      const brand = Object.keys(brands).find(term => normalized.includes(compact(term)));
+      const ingredient = ingredients.find(term => normalized.includes(compact(term))) ||
+        shared.find(item => item.mode === "ingredient" && normalized.includes(compact(item.term)))?.term;
+      // 기본 의약품 사전의 정확한 분류를 공용 사전보다 우선합니다.
+      // 과거 검색에서 같은 용어가 제품명(name)으로 저장되어 성분 검색을 덮어쓰는 문제를 방지합니다.
+      if (symptom) {
+        mode = "symptom";
+        apiQuery = symptom;
+        requiredIngredient = ingredient || (brand ? brands[brand] : "");
+      } else if (ingredient) {
+        mode = "ingredient";
+        apiQuery = ingredient;
+      } else if (brand) {
+        mode = "name";
+        apiQuery = brand;
+      } else if (exact) {
         mode = exact.mode;
+        apiQuery = exact.term;
       } else {
-        const symptoms = ["두통","편두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","어지러움","발진","가려움","알레르기","두드러기","관절통","치통","생리통","멀미","불면","피로","해열","감기"];
-        const ingredients = ["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","살리실산","레바미피드","돔페리돈"];
-        const brands = {"타이레놀":"아세트아미노펜","부루펜":"이부프로펜","애드빌":"이부프로펜","탁센":"나프록센"};
-        const symptom = symptoms.find(term => normalized.includes(compact(term)));
-        const brand = Object.keys(brands).find(term => normalized.includes(compact(term)));
-        const ingredient = ingredients.find(term => normalized.includes(compact(term))) ||
-          shared.find(item => item.mode === "ingredient" && normalized.includes(compact(item.term)))?.term;
-        if (symptom) {
-          mode = "symptom";
-          apiQuery = symptom;
-          requiredIngredient = ingredient || (brand ? brands[brand] : "");
-        } else if (ingredient) {
-          mode = "ingredient";
-          apiQuery = ingredient;
-        } else {
-          // 상품명/브랜드명은 품목명 검색으로 전달해야 실제 제품 검색 결과가 나옵니다.
-          mode = "name";
-          apiQuery = brand || q;
-        }
+        mode = "name";
+        apiQuery = q;
       }
     }
     if (!["symptom", "name", "ingredient"].includes(mode)) throw new Error("지원하지 않는 검색 방식입니다.");
