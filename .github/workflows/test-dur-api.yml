@@ -7,6 +7,7 @@ on:
       - "scripts/test-dur-api.mjs"
       - ".github/workflows/test-dur-api.yml"
   workflow_dispatch:
+# Endpoint validation follows the current data.go.kr DURPrdlstInfoService03 service.
 permissions:
   contents: read
 jobs:
