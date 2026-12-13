@@ -129,10 +129,10 @@ function doGet(e) {
       company:get(o,["entpName","ENTP_NAME","entp_name","업체명"]),
       itemCode:get(o,["itemSeq","ITEM_SEQ","item_seq","품목기준코드"]),
       efficacy:get(o,["efcyQesitm","EFCY_QESITM","efcy_qesitm","EE_DOC_DATA","ee_doc_data","효능효과"]),
-      usage:get(o,["useMethodQesitm","USE_METHOD_QESITM","use_method_qesitm"]),
-      warnings:[get(o,["atpnWarnQesitm","ATPN_WARN_QESITM","atpn_warn_qesitm"]),get(o,["atpnQesitm","ATPN_QESITM","atpn_qesitm"])].filter(Boolean).join("\n"),
-      interactions:get(o,["intrcQesitm","INTRC_QESITM","intrc_qesitm"]),
-      adverseEffects:get(o,["seQesitm","SE_QESITM","se_qesitm"]),
+      usage:get(o,["useMethodQesitm","USE_METHOD_QESITM","use_method_qesitm","UD_DOC_DATA","ud_doc_data"]),
+      warnings:[get(o,["atpnWarnQesitm","ATPN_WARN_QESITM","atpn_warn_qesitm"]),get(o,["atpnQesitm","ATPN_QESITM","atpn_qesitm"]),get(o,["NB_DOC_DATA","nb_doc_data"])].filter(Boolean).join("\n"),
+      interactions:get(o,["intrcQesitm","INTRC_QESITM","intrc_qesitm","INTRC_DOC_DATA","intrc_doc_data"]),
+      adverseEffects:get(o,["seQesitm","SE_QESITM","se_qesitm","SE_DOC_DATA","se_doc_data"]),
       source:mode === "ingredient" ? "식품의약품안전처 의약품 제품 허가정보" : "식품의약품안전처 의약품개요정보(e약은요)"
     })).filter(x => x.name);
     const filtered = requiredIngredient
