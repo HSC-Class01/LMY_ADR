@@ -25,6 +25,7 @@ export default function Home() {
   const [drugResults, setDrugResults] = useState<SearchResult[]>([]);
   const [searchMode, setSearchMode] = useState<SearchMode>("symptom");
   const [error, setError] = useState("");
+  const [searchCorrection, setSearchCorrection] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("overview");
   const [statQuery, setStatQuery] = useState("");
@@ -37,18 +38,27 @@ export default function Home() {
   const DRUG_API_URL = process.env.NEXT_PUBLIC_DRUG_API_URL || "";
 
   async function searchDrug(value = query) {
-    const term = value.trim();
-    if (!term) return;
+    const originalTerm = value.trim();
+    if (!originalTerm) return;
+    const compactTerm = originalTerm.toLocaleLowerCase("ko-KR").replace(/[\\s·.,()_-]/g, "");
+    const ingredientAliases: Record<string, string> = {
+      "이브부루펜": "이부프로펜", "이브프로펜": "이부프로펜", "이부부루펜": "이부프로펜",
+      "이부프로핀": "이부프로펜", "이부프로펜": "이부프로펜"
+    };
+    const correctedIngredient = ingredientAliases[compactTerm];
+    const term = correctedIngredient || originalTerm;
+    const lookupMode: SearchMode = correctedIngredient ? "ingredient" : searchMode;
+    setSearchCorrection(correctedIngredient && term !== originalTerm ? `“${originalTerm}”을(를) “${term}” 성분 검색으로 바꿔 검색했어요.` : "");
     if (!DRUG_API_URL) {
       setError("Google Apps Script API 주소가 아직 연결되지 않았습니다. 배포 후 주소를 등록해 주세요.");
       return;
     }
-    setQuery(term); setLoading(true); setError(""); setResult(null); setDrugResults([]);
+    setQuery(term); if (lookupMode !== searchMode) setSearchMode(lookupMode); setLoading(true); setError(""); setResult(null); setDrugResults([]);
     try {
       const data = await new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
         const callbackName = `adrCallback_${Date.now()}_${Math.random().toString(36).slice(2)}`;
         const script = document.createElement("script");
-        const params = new URLSearchParams({ mode: searchMode, q: term, callback: callbackName });
+        const params = new URLSearchParams({ mode: lookupMode, q: term, callback: callbackName });
         const cleanup = () => {
           delete (window as any)[callbackName];
           script.remove();
@@ -64,7 +74,7 @@ export default function Home() {
       if (data.error) throw new Error(data.error);
       const matches: SearchResult[] = Array.isArray(data.items) ? data.items : [];
       if (!matches.length) {
-        throw new Error(searchMode === "symptom"
+        throw new Error(lookupMode === "symptom"
           ? "해당 효능·효과 문구에서 검색 결과를 찾지 못했습니다. 다른 표현으로 검색해 보세요."
           : "검색 결과가 없습니다. 제품명이나 성분명을 다시 확인해 주세요.");
       }
@@ -138,6 +148,7 @@ export default function Home() {
           <button className="search-button" disabled={loading || !query.trim()}>{loading ? "검색 중..." : "검색하기"} <ArrowRight size={17} /></button>
         </form>
         <div className="popular"><span>빠른 검색</span>{(searchMode === "symptom" ? ["발열", "두통", "복통", "근육통"] : searchMode === "name" ? ["타이레놀", "부루펜", "아스피린"] : ["아세트아미노펜", "이부프로펜"]).map((term) => <button key={term} onClick={() => searchDrug(term)}>{term}</button>)}</div>
+        {searchCorrection && <p className="search-data-note" role="status">{searchCorrection}</p>}
         <p className="search-data-note">증상 검색은 식약처 허가 효능·효과 문구와 일치하는 품목을 찾습니다. 이상사례 보고 건수는 약효나 개인별 적합성을 의미하지 않습니다.</p>
       </section>
 
