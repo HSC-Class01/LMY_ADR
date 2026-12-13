@@ -116,7 +116,8 @@ const output = {
   checkedAt: new Date().toISOString(),
   api: "식품의약품안전처 DUR 품목정보",
   endpointBase: base,
-  keyCount: keys.length,\n  paginationProbe,
+  keyCount: keys.length,
+  paginationProbe,
   successCount: results.filter(result => result.ok && result.sampleCount > 0).length,
   results
 };
