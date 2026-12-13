@@ -35,3 +35,5 @@ jobs:
 # Re-run validation for the compact bidirectional DUR index.
 
 # Validate expanded symptom alias coverage.
+
+# Re-run after detail-tab assertions were corrected.
