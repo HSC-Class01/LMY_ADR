@@ -25,3 +25,7 @@ jobs:
         env:
           NEXT_PUBLIC_BASE_PATH: /LMY_ADR
         run: npm run build
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test exported website and medicine search
+        run: npm run test:browser
