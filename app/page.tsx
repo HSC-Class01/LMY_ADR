@@ -23,6 +23,7 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<SearchResult | null>(null);
   const [drugResults, setDrugResults] = useState<SearchResult[]>([]);
+  const [ingredientProducts, setIngredientProducts] = useState<SearchResult[]>([]);
   const [searchMode, setSearchMode] = useState<SearchMode>("auto");
   const [error, setError] = useState("");
   const [searchCorrection, setSearchCorrection] = useState("");
@@ -56,6 +57,24 @@ export default function Home() {
   };
   const relatedTerms = relatedSearches[query.trim()] || relatedSearches[query.trim().toLocaleLowerCase("ko-KR")] || [];
 
+
+  async function loadIngredientMatches(item: SearchResult) {
+    const ingredient = String(item.ingredient || "").split(/[;,，；]/)[0].trim();
+    if (!ingredient || !DRUG_API_URL) { setIngredientProducts([]); return; }
+    try {
+      const data = await new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
+        const callbackName = `adrIngredient_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+        const script = document.createElement("script");
+        const params = new URLSearchParams({mode:"ingredient", q:ingredient, callback:callbackName});
+        const cleanup = () => { delete (window as any)[callbackName]; script.remove(); };
+        (window as any)[callbackName] = (payload: {items?:SearchResult[];error?:string}) => { cleanup(); resolve(payload); };
+        script.onerror = () => { cleanup(); reject(new Error("성분별 품목 정보를 불러오지 못했습니다.")); };
+        script.src = `${DRUG_API_URL}${DRUG_API_URL.includes("?") ? "&" : "?"}${params.toString()}`;
+        document.body.appendChild(script);
+      });
+      setIngredientProducts(Array.isArray(data.items) ? data.items : []);
+    } catch { setIngredientProducts([]); }
+  }
 
   async function searchDrug(value = query) {
     const originalTerm = value.trim();
@@ -124,7 +143,7 @@ export default function Home() {
       ? (knownTerms.find(item => item.term === aliasTarget)?.mode || detectMode(term))
       : fuzzyTarget?.mode || detectMode(term);
     setSearchCorrection(corrected && normalizeSearch(term)!==compactTerm ? `“${originalTerm}”을(를) “${term}”으로 보정해 ${lookupMode==="symptom"?"증상":"의약품"} 검색했어요.` : "");
-    setQuery(term); if (lookupMode !== searchMode) setSearchMode(lookupMode); setLoading(true); setError(""); setResult(null); setDrugResults([]);
+    setQuery(term); if (lookupMode !== searchMode) setSearchMode(lookupMode); setLoading(true); setError(""); setResult(null); setDrugResults([]); setIngredientProducts([]);
     try {
       const data = await new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
         const callbackName = `adrCallback_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -149,7 +168,7 @@ export default function Home() {
           ? "해당 효능·효과 문구에서 검색 결과를 찾지 못했습니다. 다른 표현으로 검색해 보세요."
           : "검색 결과가 없습니다. 제품명이나 성분명을 다시 확인해 주세요.");
       }
-      setDrugResults(matches); setResult(matches[0]); setActiveTab("overview");
+      setDrugResults(matches); setResult(matches[0]); loadIngredientMatches(matches[0]); setActiveTab("overview");
     } catch (e) {
       setError(e instanceof Error ? e.message : "검색 결과를 불러오지 못했습니다.");
     } finally { setLoading(false); }
@@ -251,7 +270,7 @@ export default function Home() {
 
       {drugResults.length > 0 && <section className="drug-match-list">
         <div className="stats-result-heading"><strong>“{query}” 검색 결과</strong><span>{drugResults.length}개 품목 · 최대 30개 표시</span></div>
-        {drugResults.map((item, index) => <button key={item.itemCode || item.name || index} className={result?.itemCode === item.itemCode ? "drug-match selected" : "drug-match"} onClick={() => { setResult(item); setActiveTab("overview"); }}>
+        {drugResults.map((item, index) => <button key={item.itemCode || item.name || index} className={result?.itemCode === item.itemCode ? "drug-match selected" : "drug-match"} onClick={() => { setResult(item); loadIngredientMatches(item); setActiveTab("overview"); }}>
           <span className="drug-match-icon"><Pill size={18}/></span><span className="drug-match-copy"><strong>{item.name || "제품명 미상"}</strong><small>{item.ingredient || "성분 정보 미수록"}{item.company ? ` · ${item.company}` : ""}</small><small>{item.efficacy || "효능·효과 상세정보 미수록"}</small></span><ChevronRight size={17}/>
         </button>)}
       </section>}
@@ -270,7 +289,7 @@ export default function Home() {
           {activeTab === "adverse" && <InfoBlock icon={<Activity />} title="이상사례·부작용 정보" text={result.adverseEffects || "이 품목의 상세 이상사례 정보가 현재 조회 결과에 포함되지 않았습니다. 연도별 전체 보고 통계와 이 제품의 이상사례는 구분해서 확인해야 합니다."} />}
           {activeTab === "interaction" && <>
             <InfoBlock icon={<ShieldAlert />} title="공식 정보에 기재된 상호작용" text={result.interactions || "현재 품목 정보에 상호작용 설명이 수록되어 있지 않습니다. 이는 병용금기·병용주의가 없다는 뜻이 아니며, DUR 확인이 별도로 필요합니다."} />
-            <IngredientOverlap items={drugResults} selected={result} />
+            <IngredientOverlap items={ingredientProducts} selected={result} />
           </>}
           {activeTab === "caution" && <>
             <InfoBlock icon={<BookOpen />} title="복용 주의사항" text={result.warnings || "공식 데이터에 주의사항 정보가 수록되어 있지 않습니다."} />
