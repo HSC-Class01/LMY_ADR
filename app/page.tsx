@@ -79,6 +79,8 @@ export default function Home() {
   async function searchDrug(value = query) {
     const originalTerm = value.trim();
     if (!originalTerm) return;
+    window.location.href = `${BASE_PATH}/search/?q=${encodeURIComponent(originalTerm)}`;
+    return;
     const normalizeSearch = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\s·.,()_-]/g, "");
     const compactTerm = normalizeSearch(originalTerm);
     if (!DRUG_API_URL) {
