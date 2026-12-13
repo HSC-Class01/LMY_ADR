@@ -39,27 +39,40 @@ function normalizeProduct(record) {
 }
 async function fetchJson(url) {
   let lastError;
-  const start = keyCursor++ % apiKeys.length;
-  for (let attempt = 0; attempt < apiKeys.length; attempt++) {
-    const key = apiKeys[(start + attempt) % apiKeys.length];
+  const startKey = keyCursor++ % apiKeys.length;
+  const attempts = Math.max(apiKeys.length * 3, 3);
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const key = apiKeys[(startKey + attempt) % apiKeys.length];
     const requestUrl = new URL(url);
     requestUrl.searchParams.set("serviceKey", key);
     try {
-      const response = await fetch(requestUrl, { headers:{accept:"application/json"} });
-      if (!response.ok) throw new Error("API 요청 실패: HTTP " + response.status);
+      const response = await fetch(requestUrl, {
+        headers:{accept:"application/json"},
+        signal:AbortSignal.timeout(30000)
+      });
+      if (!response.ok) {
+        const error = new Error("API 요청 실패: HTTP " + response.status);
+        if (response.status === 408 || response.status === 429 || response.status >= 500) throw error;
+        throw Object.assign(error, { permanent:true });
+      }
       const payload = await response.json();
       const header = payload?.header ?? payload?.response?.header;
       const resultCode = String(header?.resultCode ?? header?.result_code ?? "00");
       if (resultCode !== "00" && resultCode !== "0000") {
-        throw new Error("API 응답 오류 " + resultCode + ": " + (header?.resultMsg ?? header?.result_msg ?? "공공데이터 API 오류"));
+        throw Object.assign(
+          new Error("API 응답 오류 " + resultCode + ": " + (header?.resultMsg ?? header?.result_msg ?? "공공데이터 API 오류")),
+          { permanent:true }
+        );
       }
       return payload;
     } catch (error) {
       lastError = error;
-      console.warn("API 키 " + (attempt + 1) + "/" + apiKeys.length + " 요청 실패: " + (error instanceof Error ? error.message : String(error)));
+      console.warn("API 요청 재시도 " + (attempt + 1) + "/" + attempts + ": " + (error instanceof Error ? error.message : String(error)));
+      if (error?.permanent) break;
+      if (attempt + 1 < attempts) await sleep(Math.min(5000, 500 * (2 ** Math.min(attempt, 4))));
     }
   }
-  throw lastError ?? new Error("모든 공공데이터 API 키 요청 실패");
+  throw lastError ?? new Error("모든 공공데이터 API 요청 실패");
 }
 async function collectProducts() {
   const all = []; let totalCount = Infinity; const pageSize = 100;
