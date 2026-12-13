@@ -15,7 +15,8 @@ type AdverseResult = { year: number; rank: number; name: string; originalName?: 
 type SearchResult = {
   name?: string; ingredient?: string; company?: string; itemCode?: string;
   efficacy?: string; usage?: string; warnings?: string; precautions?: string; interactions?: string;
-  adverseEffects?: string; storage?: string; openDate?: string; updateDate?: string; source?: string;
+  adverseEffects?: string; storage?: string; openDate?: string; updateDate?: string;
+  durInteractions?: string; durCautions?: string; source?: string;
 };
 type SearchMode = "auto" | "symptom" | "name" | "ingredient";
 
@@ -299,7 +300,8 @@ export default function Home() {
             <p className="safety-note">아래 내용은 식품의약품안전처 의약품개요정보에 수록된 허가사항입니다. 실제 발생 여부와 정도는 개인별로 다를 수 있습니다. 심한 이상 증상이나 급격한 악화가 있으면 즉시 의료기관의 도움을 받으세요.</p>
           </>}
           {activeTab === "interaction" && <>
-            <InfoBlock icon={<ShieldAlert />} title="공식 정보에 기재된 상호작용" text={cleanOfficialText(standardizeMedicalTerms(result.interactions)) || "현재 품목 정보에 상호작용 설명이 수록되어 있지 않습니다. 이는 병용금기·병용주의가 없다는 뜻이 아니며, DUR 확인이 별도로 필요합니다."} />
+            <InfoBlock icon={<ShieldAlert />} title="허가사항에 기재된 상호작용" text={cleanOfficialText(standardizeMedicalTerms(result.interactions)) || "허가사항에 상호작용 설명이 수록되어 있지 않습니다."} />
+            <InfoBlock icon={<AlertTriangle />} title="식약처 DUR 병용금기" text={cleanOfficialText(result.durInteractions) || "DUR 병용금기 자료에서 이 품목과 연결된 항목을 확인하지 못했습니다. 조회 누락이나 API 이용 권한 문제일 수 있으므로, 금기가 없다는 뜻은 아닙니다."} />
             <IngredientOverlap items={ingredientProducts} selected={result} />
           </>}
           {activeTab === "caution" && <>
@@ -307,6 +309,7 @@ export default function Home() {
             <InfoBlock icon={<BookOpen />} title="사용상의 주의사항" text={cleanOfficialText(standardizeMedicalTerms(result.precautions)) || "사용상의 주의사항 상세 정보가 현재 조회 결과에 포함되어 있지 않습니다. 정보 미수록은 주의사항이 없다는 의미가 아닙니다."} />
             <InfoBlock icon={<Clock3 />} title="용법·용량" text={cleanOfficialText(standardizeMedicalTerms(result.usage)) || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
             <InfoBlock icon={<BookOpen />} title="보관 방법" text={cleanOfficialText(standardizeMedicalTerms(result.storage)) || "보관 방법 정보가 현재 조회 결과에 수록되어 있지 않습니다."} />
+            <InfoBlock icon={<AlertTriangle />} title="식약처 DUR 복용 주의" text={cleanOfficialText(result.durCautions) || "DUR의 연령·임부·용량·투여기간·노인·효능군 중복·분할주의 자료에서 연결된 항목을 확인하지 못했습니다. 조회 누락이나 API 이용 권한 문제일 수 있으므로 주의사항이 없다는 뜻은 아닙니다."} />
             <p className="safety-note">이 화면은 조회된 품목의 일반적인 허가정보를 보여줍니다. 개인별 복용 가능 여부를 판정하지 않으며, 기저질환·임신 및 수유·연령·다른 약 복용 여부에 따른 판단은 의사 또는 약사에게 확인하세요. 전체 병용금기·연령금기·임부금기 정보가 모두 포함된 것은 아닙니다.</p>
           </>}
         </div>
