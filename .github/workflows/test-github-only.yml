@@ -31,3 +31,5 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Test exported website and medicine search
         run: npm run test:browser
+
+# Re-run validation for the compact bidirectional DUR index.
