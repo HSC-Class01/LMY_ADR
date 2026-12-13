@@ -176,7 +176,7 @@ export default function Home() {
           : "검색 결과가 없습니다. 제품명이나 성분명을 다시 확인해 주세요.");
       }
       setDrugResults(matches); setResult(matches[0]); loadIngredientMatches(matches[0]); setActiveTab("overview");
-    } catch (e) {
+    } catch (e: any) {
       setError(e instanceof Error ? e.message : "검색 결과를 불러오지 못했습니다.");
     } finally { setLoading(false); }
   }
@@ -196,7 +196,7 @@ export default function Home() {
       );
       setStatResults(matches);
       setStatNote("이 수치는 이상사례 보고 건수이며 약물과 증상 사이의 인과관계가 확정된 부작용 건수 또는 발생률을 의미하지 않습니다. 현재 자료는 연도별 상위 10개 항목만 포함합니다.");
-    } catch (e) { setStatError(e instanceof Error ? e.message : "통계 검색에 실패했습니다."); }
+    } catch (e: any) { setStatError(e instanceof Error ? e.message : "통계 검색에 실패했습니다."); }
     finally { setStatLoading(false); }
   }
 
