@@ -300,7 +300,7 @@ function makePlainSummary(item: SearchResult) {
   const efficacy = item.efficacy ? compact(item.efficacy).slice(0, 180) : "효능·효과 설명이 조회되지 않았습니다.";
   const usage = item.usage ? compact(item.usage).slice(0, 140) : "용법·용량은 공식 허가사항에서 확인해야 합니다.";
   const warnings = item.warnings ? compact(item.warnings).slice(0, 140) : "주의사항 정보가 비어 있어 공식 허가사항 확인이 필요합니다.";
-  return `이 약의 효능·효과: ${efficacy}\n\\n복용 방법: ${usage}\\n\\n주의할 점: ${warnings}`;
+  return `이 약의 효능·효과: ${efficacy}\n\n복용 방법: ${usage}\n\n주의할 점: ${warnings}`;
 }
 
 function IngredientOverlap({ items, selected }: { items: SearchResult[]; selected: SearchResult }) {
