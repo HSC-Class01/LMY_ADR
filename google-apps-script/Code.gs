@@ -61,7 +61,7 @@ function doGet(e) {
     let apiQuery = q;
     let requiredIngredient = "";
     if (mode === "auto") {
-      const compact = value => String(value || "").toLocaleLowerCase("ko-KR").replace(/[\\s·.,()_-]/g, "");
+      const compact = value => String(value || "").toLocaleLowerCase("ko-KR").replace(/[\s·.,()_-]/g, "");
       const normalized = compact(q);
       const shared = getSharedTerms();
       const exact = shared.find(item => compact(item.term) === normalized);
