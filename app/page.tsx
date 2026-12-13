@@ -281,7 +281,7 @@ export default function Home() {
           {query && <button type="button" className="clear-btn" onClick={() => { setQuery(""); setResult(null); setDrugResults([]); setError(""); }} aria-label="검색어 지우기"><X size={17} /></button>}
           <button className="search-button" disabled={loading || !query.trim()}>{loading ? "검색 중..." : "검색하기"} <ArrowRight size={17} /></button>
         </form>
-        <div className="popular"><span>빠른 검색</span>{["두통", "발열", "타이레놀", "이부프로펜", "아세트아미노펜", "부루펜"].map((term) => <button key={term} onClick={() => { setQuery(term); searchDrug(term); }}>{term}</button>)}</div>
+        <div className="popular"><span>빠른 검색</span>{["두통", "구토", "어지럼증", "천식", "해열진통제", "타이레놀"].map((term) => <button key={term} onClick={() => { setQuery(term); searchDrug(term); }}>{term}</button>)}</div>
         {searchCorrection && <p className="search-data-note" role="status">{searchCorrection}</p>}
         {relatedTerms.length > 0 && <div className="popular related-searches"><span>연관 검색어</span>{relatedTerms.map((term) => <button key={term} type="button" onClick={() => { setQuery(term); const mode: SearchMode = ["두통","편두통","긴장성 두통","발열","해열","감기","근육통","기침","가래","인후통","소화불량","속쓰림","복통","콧물","코막힘","재채기","알레르기","가려움","발진","두드러기"].includes(term) ? "symptom" : ["이부프로펜","아세트아미노펜","덱시부프로펜","나프록센","살리실산","암브록솔","아세틸시스테인","오메프라졸","파모티딘","로라타딘","세티리진"].includes(term) ? "ingredient" : "name"; setSearchMode(mode); searchDrug(term); }}>{term}</button>)}</div>}
         <p className="search-data-note">증상 검색은 식약처 허가 효능·효과 문구와 일치하는 품목을 찾습니다. 이상사례 보고 건수는 약효나 개인별 적합성을 의미하지 않습니다.</p>
