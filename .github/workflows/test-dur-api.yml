@@ -1,0 +1,37 @@
+name: Verify DUR API access (isolated)
+on:
+  push:
+    branches:
+      - migration/github-only-test-2026-12-14
+    paths:
+      - "scripts/test-dur-api.mjs"
+      - ".github/workflows/test-dur-api.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-dur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test DUR endpoints using repository secrets
+        env:
+          MFDS_API_KEY: ${{ secrets.MFDS_API_KEY }}
+          DATA_GO_KR_API_KEY: ${{ secrets.DATA_GO_KR_API_KEY }}
+          DATA_GO_KR_API_KEY2: ${{ secrets.DATA_GO_KR_API_KEY2 }}
+          DATA_GO_KR_API_KEY3: ${{ secrets.DATA_GO_KR_API_KEY3 }}
+        run: node scripts/test-dur-api.mjs
+      - name: Upload sanitized test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dur-api-test-report
+          path: artifacts/dur-api-test.json
+          if-no-files-found: ignore
+          retention-days: 7
