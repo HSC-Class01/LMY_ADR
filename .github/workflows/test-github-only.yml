@@ -17,6 +17,8 @@ jobs:
           node-version: "22"
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Check collection script syntax
+        run: node --check scripts/collect-data.mjs
       - name: Run analysis tests
         run: npm test
       - name: Run TypeScript validation and catalog generation
