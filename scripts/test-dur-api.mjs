@@ -1,0 +1,84 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+
+const keys = [...new Set([
+  process.env.MFDS_API_KEY,
+  process.env.DATA_GO_KR_API_KEY,
+  process.env.DATA_GO_KR_API_KEY2,
+  process.env.DATA_GO_KR_API_KEY3
+].map(value => (value || "").trim()).filter(Boolean))];
+if (!keys.length) throw new Error("GitHub Actions에 API key secrets가 설정되어 있지 않습니다.");
+
+const base = "https://apis.data.go.kr/1471000/DURPrdlstInfoService03/";
+const operations = [
+  ["getUsjntTabooInfoList", "병용금기"],
+  ["getSpcifyAgrdeTabooInfoList", "특정연령대금기"],
+  ["getPwnmTabooInfoList", "임부금기"],
+  ["getCpctyAtpnInfoList", "용량주의"],
+  ["getMdctnPdAtpnInfoList", "투여기간주의"],
+  ["getOdsnAtentInfoList", "노인주의"],
+  ["getEfcyDplctInfoList", "효능군중복주의"],
+  ["getSeobangjeongPartitnAtentInfoList", "서방정분할주의"]
+];
+function itemsOf(payload) {
+  const body = payload?.body ?? payload?.response?.body ?? payload;
+  const raw = body?.items?.item ?? body?.items ?? body?.item ?? [];
+  return Array.isArray(raw) ? raw : raw && typeof raw === "object" ? [raw] : [];
+}
+async function call(url) {
+  let last = "요청 실패";
+  for (let i = 0; i < keys.length; i++) {
+    const requestUrl = new URL(url);
+    requestUrl.searchParams.set("serviceKey", keys[i]);
+    try {
+      const response = await fetch(requestUrl, { headers: { accept: "application/json" } });
+      const raw = await response.text();
+      let payload;
+      try { payload = JSON.parse(raw.replace(/^\uFEFF/, "")); }
+      catch { throw new Error("HTTP " + response.status + ", JSON이 아닌 응답(" + raw.slice(0, 100).replace(/\s+/g, " ") + ")"); }
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const header = payload?.header ?? payload?.response?.header;
+      const code = String(header?.resultCode ?? header?.result_code ?? "00");
+      if (!["00", "0000"].includes(code)) {
+        throw new Error("API 코드 " + code + ": " + String(header?.resultMsg ?? header?.result_msg ?? "오류"));
+      }
+      return payload;
+    } catch (error) {
+      last = error instanceof Error ? error.message : String(error);
+    }
+  }
+  throw new Error(last);
+}
+const results = [];
+for (const [operation, label] of operations) {
+  const url = new URL(operation, base);
+  url.search = new URLSearchParams({ pageNo: "1", numOfRows: "5", type: "json" }).toString();
+  try {
+    const payload = await call(url);
+    const records = itemsOf(payload);
+    const body = payload?.body ?? payload?.response?.body ?? payload;
+    results.push({
+      operation, label, ok: true,
+      totalCount: Number(body?.totalCount ?? body?.total_count ?? records.length),
+      sampleCount: records.length,
+      sampleFields: records[0] ? Object.keys(records[0]) : []
+    });
+    console.log(label + ": OK (" + records.length + " sample records)");
+  } catch (error) {
+    results.push({ operation, label, ok: false, error: error instanceof Error ? error.message : String(error) });
+    console.log(label + ": FAILED (" + (error instanceof Error ? error.message : String(error)) + ")");
+  }
+}
+const output = {
+  checkedAt: new Date().toISOString(),
+  api: "식품의약품안전처 DUR 품목정보",
+  endpointBase: base,
+  keyCount: keys.length,
+  successCount: results.filter(result => result.ok && result.sampleCount > 0).length,
+  results
+};
+await fs.mkdir("artifacts", { recursive: true });
+await fs.writeFile(path.join("artifacts", "dur-api-test.json"), JSON.stringify(output, null, 2) + "\n");
+if (!results.some(result => result.ok && result.sampleCount > 0)) {
+  throw new Error("DUR API에서 샘플 데이터가 하나도 반환되지 않았습니다. 결과 artifact에서 API 권한/경로를 확인하세요.");
+}
