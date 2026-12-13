@@ -161,14 +161,16 @@ async function collectDur() {
   ];
   const all = [];
   const categoryResults = [];
+  const pageSize = 500;
+  const maxPages = 2000;
   for (const operation of operations) {
     let pageCount = 0;
     let totalCount = Infinity;
     try {
-      for (let page = 1; page <= 500 && pageCount < totalCount; page++) {
+      for (let page = 1; page <= maxPages && pageCount < totalCount; page++) {
         const url = new URL(operation.operation, base);
         url.search = new URLSearchParams({
-          pageNo:String(page), numOfRows:"100", type:"json", typeName:operation.typeName
+          pageNo:String(page), numOfRows:String(pageSize), type:"json", typeName:operation.typeName
         }).toString();
         const payload = await fetchJson(url);
         const body = payload?.body ?? payload?.response?.body ?? payload;
@@ -180,19 +182,23 @@ async function collectDur() {
           ...record, _durType:operation.typeName, _durGroup:operation.group
         })));
         pageCount += records.length;
-        if (records.length < 100) break;
+        if (records.length < pageSize) break;
         await sleep(250);
       }
-      categoryResults.push({ type:operation.typeName, count:pageCount, ok:true });
+      if (pageCount < totalCount) {
+        throw new Error("수집 미완료: " + pageCount + "/" + totalCount + "건 (페이지 상한 " + maxPages + ")");
+      }
+      categoryResults.push({ type:operation.typeName, count:pageCount, totalCount, ok:true });
       console.log(operation.typeName + ": collected " + pageCount + " records");
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      categoryResults.push({ type:operation.typeName, count:pageCount, ok:false, error:message });
+      categoryResults.push({ type:operation.typeName, count:pageCount, totalCount:Number.isFinite(totalCount) ? totalCount : null, ok:false, error:message });
       console.warn(operation.typeName + " collection failed: " + message);
     }
   }
-  if (!all.length) {
-    throw new Error("DUR API에서 한 건도 수집하지 못했습니다. API 활용신청/승인 상태를 확인하세요. 기존 dur.json은 덮어쓰지 않았습니다.");
+  if (!all.length || categoryResults.some(item => !item.ok)) {
+    const failed = categoryResults.filter(item => !item.ok).map(item => item.type + ": " + item.count + "/" + (item.totalCount ?? "확인 불가")).join("; ");
+    throw new Error("DUR 전체 수집이 완료되지 않아 기존 dur.json을 유지했습니다. " + (failed || "DUR API에서 한 건도 수집하지 못했습니다."));
   }
   await fs.writeFile(path.join(dataDir,"dur.json"),JSON.stringify({
     source:"식품의약품안전처 DUR",
