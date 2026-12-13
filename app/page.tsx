@@ -19,6 +19,11 @@ type SearchResult = {
   durInteractions?: string; durCautions?: string; source?: string;
 };
 type SearchMode = "auto" | "symptom" | "name" | "ingredient";
+type DurDetailRecord = {
+  itemCode: string;
+  interactions?: { otherItemCode?: string; otherItemName?: string; ingredient?: string; reason?: string; type?: string }[];
+  cautions?: { type?: string; ingredient?: string; reason?: string }[];
+};
 
 export default function Home() {
   const selectionRequest = useRef(0);
@@ -40,6 +45,7 @@ export default function Home() {
   const [statLoading, setStatLoading] = useState(false);
   const [statSearched, setStatSearched] = useState(false);
   const catalogRef = useRef<Promise<SearchResult[]> | null>(null);
+  const durShardCacheRef = useRef(new Map<string, Promise<Map<string, DurDetailRecord>>>());
   const relatedSearches: Record<string, string[]> = {
     "이부프로펜": ["부루펜", "애드빌", "덱시부프로펜", "나프록센", "두통", "발열", "근육통"],
     "아세트아미노펜": ["타이레놀", "두통", "발열", "해열진통제"],
@@ -99,18 +105,55 @@ export default function Home() {
     } catch { setIngredientProducts([]); }
   }
 
+  async function getDurDetail(itemCode: string): Promise<DurDetailRecord | null> {
+    const prefix = itemCode.slice(0, 3);
+    let request = durShardCacheRef.current.get(prefix);
+    if (!request) {
+      request = fetch(`${BASE_PATH}/data/dur/${prefix}.json`, { cache: "force-cache" })
+        .then(async response => {
+          if (!response.ok) throw new Error("DUR 상세 데이터를 불러오지 못했습니다.");
+          const payload = await response.json();
+          const records = Array.isArray(payload.items) ? payload.items as DurDetailRecord[] : [];
+          return new Map(records.map(record => [String(record.itemCode), record]));
+        })
+        .catch(error => {
+          durShardCacheRef.current.delete(prefix);
+          throw error;
+        });
+      durShardCacheRef.current.set(prefix, request);
+    }
+    const records = await request;
+    return records.get(itemCode) || null;
+  }
+
   async function loadDrugDetail(item: SearchResult) {
     if (!item.itemCode) return item;
     try {
-      const catalog = await getDrugCatalog();
+      const [catalog, dur] = await Promise.all([
+        getDrugCatalog(),
+        getDurDetail(String(item.itemCode)).catch(() => null)
+      ]);
       const detail = catalog.find(candidate => String(candidate.itemCode || "") === String(item.itemCode));
-      if (!detail) return item;
       const merged: SearchResult = { ...item };
-      for (const [key, value] of Object.entries(detail)) {
-        if (["name", "company", "itemCode"].includes(key)) continue;
-        const current = (merged as any)[key];
-        if ((current === undefined || current === null || String(current).trim() === "") &&
-            value !== undefined && value !== null && String(value).trim() !== "") (merged as any)[key] = value;
+      if (detail) {
+        for (const [key, value] of Object.entries(detail)) {
+          if (["name", "company", "itemCode"].includes(key)) continue;
+          const current = (merged as any)[key];
+          if ((current === undefined || current === null || String(current).trim() === "") &&
+              value !== undefined && value !== null && String(value).trim() !== "") (merged as any)[key] = value;
+        }
+      }
+      if (dur) {
+        merged.durInteractions = (dur.interactions || []).map(relation => [
+          relation.otherItemName ? "병용금기 상대 품목: " + relation.otherItemName : relation.otherItemCode ? "병용금기 상대 품목기준코드: " + relation.otherItemCode : "병용금기",
+          relation.ingredient ? "대상 성분: " + relation.ingredient : "",
+          relation.reason ? "내용: " + relation.reason : ""
+        ].filter(Boolean).join("\\n")).join("\\n\\n");
+        merged.durCautions = (dur.cautions || []).map(caution => [
+          caution.type || "복용 주의",
+          caution.ingredient ? "대상 성분: " + caution.ingredient : "",
+          caution.reason ? "내용: " + caution.reason : ""
+        ].filter(Boolean).join("\\n")).join("\\n\\n");
       }
       return merged;
     } catch { return item; }
