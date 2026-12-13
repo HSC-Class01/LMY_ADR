@@ -18,7 +18,8 @@ const operations = [
   ["getMdctnPdAtpnInfoList", "투여기간주의"],
   ["getOdsnAtentInfoList", "노인주의"],
   ["getEfcyDplctInfoList", "효능군중복주의"],
-  ["getSeobangjeongPartitnAtentInfoList", "서방정분할주의"]
+  ["getSeobangjeongPartitnAtentInfoList", "분할주의"],
+  ["getDurPrdlstInfoList", "DUR품목정보"]
 ];
 function itemsOf(payload) {
   const body = payload?.body ?? payload?.response?.body ?? payload;
@@ -36,7 +37,7 @@ async function call(url) {
       let payload;
       try { payload = JSON.parse(raw.replace(/^\uFEFF/, "")); }
       catch { throw new Error("HTTP " + response.status + ", JSON이 아닌 응답(" + raw.slice(0, 100).replace(/\s+/g, " ") + ")"); }
-      if (!response.ok) throw new Error("HTTP " + response.status);
+      if (!response.ok) throw new Error("HTTP " + response.status + ": " + raw.slice(0, 240).replace(/\\s+/g, " "));
       const header = payload?.header ?? payload?.response?.header;
       const code = String(header?.resultCode ?? header?.result_code ?? "00");
       if (!["00", "0000"].includes(code)) {
@@ -52,7 +53,7 @@ async function call(url) {
 const results = [];
 for (const [operation, label] of operations) {
   const url = new URL(operation, base);
-  url.search = new URLSearchParams({ pageNo: "1", numOfRows: "5", type: "json" }).toString();
+  url.search = new URLSearchParams({ pageNo: "1", numOfRows: "5", type: "json", typeName: label }).toString();
   try {
     const payload = await call(url);
     const records = itemsOf(payload);
