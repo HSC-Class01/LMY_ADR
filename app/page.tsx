@@ -82,6 +82,37 @@ export default function Home() {
     } catch { setIngredientProducts([]); }
   }
 
+  async function loadDrugDetail(item: SearchResult) {
+    if (!item.itemCode || !DRUG_API_URL) return item;
+    try {
+      const data = await new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
+        const callbackName = `adrDetail_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+        const script = document.createElement("script");
+        const params = new URLSearchParams({mode:"detail", q:item.itemCode, callback:callbackName});
+        const cleanup = () => { delete (window as any)[callbackName]; script.remove(); };
+        (window as any)[callbackName] = (payload: {items?:SearchResult[];error?:string}) => { cleanup(); resolve(payload); };
+        script.onerror = () => { cleanup(); reject(new Error("상세 허가정보를 불러오지 못했습니다.")); };
+        script.src = `${DRUG_API_URL}${DRUG_API_URL.includes("?") ? "&" : "?"}${params.toString()}`;
+        document.body.appendChild(script);
+      });
+      const detail = Array.isArray(data.items) ? data.items.find(x => x.itemCode === item.itemCode) || data.items[0] : undefined;
+      if (!detail) return item;
+      return {
+        ...item,
+        ...Object.fromEntries(Object.entries(detail).filter(([key, value]) => key !== "name" && key !== "company" && key !== "itemCode" && value !== undefined && value !== null && String(value).trim() !== ""))
+      };
+    } catch {
+      return item;
+    }
+  }
+
+  async function selectDrug(item: SearchResult) {
+    setResult(item);
+    setActiveTab("overview");
+    const [detail] = await Promise.all([loadDrugDetail(item), loadIngredientMatches(item)]);
+    setResult(detail);
+  }
+
   async function searchDrug(value = query) {
     const originalTerm = value.trim();
     if (!originalTerm) return;
@@ -283,7 +314,7 @@ export default function Home() {
       </section>}
       {drugResults.length > 0 && <section className="drug-match-list">
         <div className="stats-result-heading"><strong>“{standardizeMedicalTerms(query)}” 검색 결과</strong><span>{drugResults.length}개 품목 · 최대 30개 표시</span></div>
-        {drugResults.map((item, index) => <button key={item.itemCode || item.name || index} className={result?.itemCode === item.itemCode ? "drug-match selected" : "drug-match"} onClick={() => { setResult(item); loadIngredientMatches(item); setActiveTab("overview"); }}>
+        {drugResults.map((item, index) => <button key={item.itemCode || item.name || index} className={result?.itemCode === item.itemCode ? "drug-match selected" : "drug-match"} onClick={() => { void selectDrug(item); }}>
           <span className="drug-match-icon"><Pill size={18}/></span><span className="drug-match-copy"><strong>{item.name || "제품명 미상"}</strong><small>{standardizeMedicalTerms(item.ingredient) || "성분 정보 미수록"}{item.company ? ` · ${item.company}` : ""}</small><small>{standardizeMedicalTerms(item.efficacy) || "효능·효과 상세정보 미수록"}</small></span><ChevronRight size={17}/>
         </button>)}
       </section>}
