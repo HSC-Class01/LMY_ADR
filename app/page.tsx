@@ -165,7 +165,7 @@ export default function Home() {
       });
       let data = await requestSearch("auto");
       // 구버전 Apps Script가 auto 모드를 모를 때는 프론트에서 판별한 검색 방식으로 재시도
-      if (data.error && data.error.includes("지원하지 않는 검색 방식")) {
+      if (data.error?.includes("지원하지 않는 검색 방식")) {
         data = await requestSearch(lookupMode);
       }
       if (data.error) throw new Error(data.error);
