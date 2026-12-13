@@ -1,0 +1,52 @@
+name: Verify GitHub-only medicine search migration
+on:
+  push:
+    branches:
+      - migration/github-only-test-2026-12-14
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-github-only-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check collection script syntax
+        run: node --check scripts/collect-data.mjs
+      - name: Run analysis tests
+        run: npm test
+      - name: Run TypeScript validation and catalog generation
+        run: npm run lint
+      - name: Build static website
+        env:
+          NEXT_PUBLIC_BASE_PATH: /LMY_ADR
+        run: npm run build
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test exported website and medicine search
+        run: npm run test:browser
+
+# Re-run validation for the compact bidirectional DUR index.
+
+# Validate expanded symptom alias coverage.
+
+# Re-run after detail-tab assertions were corrected.
+
+# Validate lazy-loaded DUR shards and compact catalog.
+
+# Verify the DUR shard request and detail rendering using a test fixture.
+
+# Re-run after removing legacy DUR fields from the catalog builder.
+
+# Retry with substring matching for formatted DUR warning text.
+
+# Verify bounded retry and timeout behavior in the collector.

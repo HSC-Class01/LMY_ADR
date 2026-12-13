@@ -4,9 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "node scripts/build-static-data.mjs && next build",
+    "build": "node scripts/build-static-data.mjs && node scripts/build-drug-catalog.mjs && next build",
     "start": "next start",
-    "lint": "node scripts/build-static-data.mjs && tsc --noEmit",
+    "lint": "node scripts/build-static-data.mjs && node scripts/build-drug-catalog.mjs && tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/dashboard.browser.cjs"
   },

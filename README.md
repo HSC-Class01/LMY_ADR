@@ -8,7 +8,7 @@
 - **GitHub Actions:** 공공데이터 API를 정기 수집하고 JSON 파일을 갱신
 - **GitHub 저장소:** 웹사이트가 읽을 수 있는 공개 데이터(JSON/CSV) 저장
 - **GitHub Pages:** Next.js 정적 내보내기 결과를 웹사이트로 게시
-- **브라우저:** 저장된 JSON에서 의약품명·성분명·이상사례 통계를 검색
+- **브라우저:** 빌드 시 생성된 `drug-catalog.json`에서 의약품명·성분명·증상 검색 및 상세정보 표시 (검색 시 외부 API 호출 없음)
 
 **[분석 대시보드 열기](https://hsc-class01.github.io/LMY_ADR/)** · [HSC-Class01 프로젝트 목록](https://github.com/HSC-Class01)
 
@@ -34,20 +34,19 @@
 
 증상·효능군 표는 전체 보고 표와 집계 단위가 달라 서로 더하거나 전체 보고 대비 점유율로 환산하지 않습니다. 제품별 원자료와 노출 인구가 없어 제품별 발생률·인과관계를 분석하지 않습니다.
 
-의약품 허가정보, DUR, e약은요 JSON은 현재 0건입니다. 관련 기능은 미수집 상태를 표시합니다. 인증키·API의 정상 작동을 확인했다는 의미가 아닙니다.
+2026-12-07 기준 저장 데이터에는 의약품 품목 42,686건과 e약은요 상세정보 4,757건이 있습니다. 정적 검색 카탈로그 생성 검증에서는 42,686개 품목 중 4,741개에 효능·효과 또는 복약 상세 필드가 연결됐습니다. DUR API 연결 시험에서는 9개 유형 중 8개가 정상 응답했고, 병용금기 페이지 크기 500건 및 첫 페이지의 품목코드 연결 500건을 확인했습니다. 전체 DUR 수집 완료 여부는 별도로 검증해야 하며, 최종 데이터는 품목기준코드 앞 3자리별 JSON 조각으로 저장하고 약품 상세 선택 시 해당 조각만 불러오도록 구성합니다. 데이터 미수록은 금기나 주의사항이 없다는 뜻이 아닙니다.
 
 ## 자동화
 
 ### 데이터 수집
-`.github/workflows/collect-data.yml`이 매일 한국시간 03:17 (UTC 18:17) 실행되며 Actions 탭에서 수동 실행도 가능합니다. 현재 제품 허가정보 API가 연결되어 있습니다.
+`.github/workflows/collect-data.yml`은 매주 화요일 한국시간 03:17 (UTC 월요일 18:17)에 실행되며 Actions 탭에서 수동 실행도 가능합니다. 의약품명·성분명·증상 검색은 정적 `drug-catalog.json`을 사용하고, DUR 상세는 `public/data/dur/` 아래 품목코드 앞 3자리별 JSON 조각에서 선택한 약품에 필요한 파일만 불러옵니다. 검색 요청 때마다 공공 API를 호출하지 않으므로 검색 가능한 데이터는 마지막 수집 시점 기준입니다.
 
 필요한 GitHub Actions Secrets:
-- `DATA_GO_KR_API_KEY`: 공공데이터포털의 식품의약품안전처_의약품 제품 허가정보 인증키
-- `MFDS_API_KEY`: DUR/e약은요 API 인증키 (해당 API 연결 시)
+- `DATA_GO_KR_API_KEY`, `DATA_GO_KR_API_KEY2`, `DATA_GO_KR_API_KEY3`: 공공데이터포털 API 인증키 후보
+- `MFDS_API_KEY`: DUR API 연결 시 사용하는 인증키
 
-필요한 GitHub Actions Variables (DUR/e약은요 API 명세를 확인한 뒤 설정):
-- `MFDS_DUR_API_URL`
-- `MFDS_EYAK_API_URL`
+선택적 GitHub Actions Variables:
+- `MFDS_EYAK_API_URL`: e약은요 기본 요청 경로를 변경해야 할 때만 설정 (기본값이 있어 필수 아님)
 
 ### API 키 등록 방법
 1. GitHub 저장소의 **Settings**로 이동
@@ -88,27 +87,28 @@ NEXT_PUBLIC_BASE_PATH=/LMY_ADR npm run build
 ## 현재 구현 범위와 남은 작업
 - [x] GitHub Pages용 Next.js 정적 내보내기 설정
 - [x] GitHub Pages 자동 배포 workflow
-- [x] 일일 데이터 수집 workflow
+- [x] 주간 데이터 수집 workflow
 - [x] 의약품 제품 허가정보 API 수집 스크립트
 - [x] 기존 이상사례 CSV를 정적 JSON 검색 인덱스로 변환
-- [x] 저장된 JSON 기반 검색 및 데이터 미수집 상태 안내
+- [x] 저장된 정적 카탈로그 기반 의약품명·성분명·증상 검색 및 상세정보 조회
+- [x] Apps Script API 없이 GitHub Pages에서 동작하는 검색 구조 (실험 브랜치 검증)
 - [x] 연간 추이·증상/효능군 순위·보고자 구성비 분석 대시보드
 - [x] 합계·순위 검증 및 표기 통일·결측 처리 계산 테스트
-- [ ] 실제 API 키 등록 후 첫 데이터 수집 및 응답 필드 검증
-- [ ] DUR 품목정보 API의 정확한 엔드포인트/응답 구조 확정 및 연동
-- [ ] e약은요 API의 정확한 엔드포인트/응답 구조 확정 및 연동
-- [ ] 상세 허가사항·용법·주의사항 데이터 보강
-- [ ] 배포 workflow 실제 성공 여부 확인
+- [ ] 주간 GitHub Actions 수집을 main에서 실행해 새 데이터 갱신 확인
+- [x] DUR 8개 유형 API 연결 및 페이지 크기·샘플 품목코드 연결 확인
+- [x] DUR 상세를 품목코드 접두어별 파일로 분할하고 선택 시 지연 로드하는 구조 추가
+- [ ] 전체 DUR 데이터 수집 및 품목별 연결 건수 검증
+- [ ] 수집된 정적 카탈로그의 최신성·누락률 정기 점검
+- [ ] 실제 공개 Pages에서 의약품명·성분명·증상 검색 사용자 테스트
 
 
-## 검증 현황 (2026-11-30)
+## 검증 현황 (2026-12-14 실험 브랜치)
 
-- 계산·데이터 검증 테스트 5개 통과, TypeScript 검사와 정적 빌드 통과
-- Chromium 브라우저에서 연도 선택, 보고자 구성, 미수록 연도, 추이 단절, 오심·구역 검색, 검색어 변경 시 이전 결과 숨김, 데이터 다운로드, 390px 모바일 너비 검증 통과
-- 브라우저 런타임 오류 없음. 그래프 SVG 제목의 초기 렌더링 불일치 수정
-- **공개 배포는 대기 중**: [검증 실행](https://github.com/HSC-Class01/LMY_ADR/actions/runs/46338711506)의 Configure GitHub Pages 단계에서 404 발생. 저장소 API의 `has_pages=false` 확인
-- [저장소 Pages 설정](https://github.com/HSC-Class01/LMY_ADR/settings/pages)에서 Source를 **GitHub Actions**로 활성화한 뒤 실패한 배포 작업을 재실행해야 함
-- 배포 후 공개 페이지·분석 JSON·정적 파일의 HTTP 응답을 확인하는 단계까지 구성 완료
+- 실험 브랜치 `migration/github-only-test-2026-12-14`에서 계산 테스트 5개, TypeScript 검사, 정적 빌드 통과
+- Chromium 브라우저에서 대시보드, 타이레놀 제품명 검색, 아세트아미노펜 성분 검색, 두통 증상 검색, 품목 상세 선택, 모바일 레이아웃 검증 통과
+- 위 검증은 실험 브랜치의 로컬 정적 내보내기 결과를 대상으로 하며 공개 Pages 배포를 의미하지 않음
+- 기존 `google-apps-script/Code.gs`와 Apps Script 배포 workflow는 롤백을 위해 보존. 실험 브랜치의 프론트엔드는 Apps Script를 호출하지 않음
+- 기존 `main`과 공개 사이트는 이 실험에서 변경하지 않음
 
 ## 안전성 및 연구상 유의사항
 - 이상사례 보고 건수는 인과관계가 확정된 부작용 건수 또는 발생률과 동일하지 않습니다.
