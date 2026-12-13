@@ -41,7 +41,7 @@ for (const record of Array.isArray(durData.items) ? durData.items : []) {
   const ingredient = pick(record, ["INGR_KOR_NAME", "ingrKorName", "MAIN_INGR", "mainIngr"]);
   const reason = pick(record, ["PROHBT_CONTENT", "prohbtContent", "REMARK", "remark"]);
   const title = group === "interaction" ? (otherDrug ? "병용금기 상대 품목: " + otherDrug : "병용금기") : typeName;
-  const summary = [title, ingredient ? "대상 성분: " + ingredient : "", reason ? "내용: " + reason : ""].filter(Boolean).join("\\n");
+  const summary = [title, ingredient ? "대상 성분: " + ingredient : "", reason ? "내용: " + reason : ""].filter(Boolean).join("\n");
   if (!durByCode.has(itemCode)) durByCode.set(itemCode, { interaction: [], caution: [] });
   durByCode.get(itemCode)[group === "interaction" ? "interaction" : "caution"].push(summary);
 }
@@ -63,7 +63,7 @@ const items = sourceItems.map(record => {
     storage: String(record.storage || "").trim() || detail.storage || "",
     openDate: String(record.openDate || "").trim() || detail.openDate || "",
     updateDate: String(record.updateDate || "").trim() || detail.updateDate || "",
-    durInteractions: (durByCode.get(itemCode)?.interaction || []).join("\\n\\n"),
+    durInteractions: (durByCode.get(itemCode)?.interaction || []).join("\n\n"),
     durCautions: (durByCode.get(itemCode)?.caution || []).join("\\n\\n"),
     source: record.source || "식품의약품안전처 의약품 허가정보"
   };
@@ -76,6 +76,7 @@ const output = {
   updatedAt: drugData.updatedAt || easyData.updatedAt || null,
   count: unique.length,
   detailCount: unique.filter(item => item.efficacy || item.usage || item.warnings || item.precautions).length,
+  durRecordCount: Array.isArray(durData.items) ? durData.items.length : 0,
   items: unique
 };
 await fs.writeFile(path.join(dataDir, "drug-catalog.json"), JSON.stringify(output) + "\n");
