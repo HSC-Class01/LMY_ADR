@@ -39,3 +39,5 @@ jobs:
 # Re-run after detail-tab assertions were corrected.
 
 # Validate lazy-loaded DUR shards and compact catalog.
+
+# Verify the DUR shard request and detail rendering using a test fixture.
