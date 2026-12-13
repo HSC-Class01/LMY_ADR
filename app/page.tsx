@@ -129,7 +129,7 @@ export default function Home() {
       const data = await new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
         const callbackName = `adrCallback_${Date.now()}_${Math.random().toString(36).slice(2)}`;
         const script = document.createElement("script");
-        const params = new URLSearchParams({ mode: lookupMode, q: term, callback: callbackName });
+        const params = new URLSearchParams({ mode: "auto", q: term, callback: callbackName });
         const cleanup = () => {
           delete (window as any)[callbackName];
           script.remove();
