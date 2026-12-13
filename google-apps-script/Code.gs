@@ -72,18 +72,20 @@ function doGet(e) {
         const ingredients = ["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","살리실산","레바미피드","돔페리돈"];
         const brands = {"타이레놀":"아세트아미노펜","부루펜":"이부프로펜","애드빌":"이부프로펜","탁센":"나프록센"};
         const symptom = symptoms.find(term => normalized.includes(compact(term)));
+        const brand = Object.keys(brands).find(term => normalized.includes(compact(term)));
         const ingredient = ingredients.find(term => normalized.includes(compact(term))) ||
-          shared.find(item => item.mode === "ingredient" && normalized.includes(compact(item.term)))?.term ||
-          Object.keys(brands).find(term => normalized.includes(compact(term)));
+          shared.find(item => item.mode === "ingredient" && normalized.includes(compact(item.term)))?.term;
         if (symptom) {
           mode = "symptom";
           apiQuery = symptom;
-          requiredIngredient = ingredient ? (brands[ingredient] || ingredient) : "";
+          requiredIngredient = ingredient || (brand ? brands[brand] : "");
         } else if (ingredient) {
           mode = "ingredient";
-          apiQuery = brands[ingredient] || ingredient;
+          apiQuery = ingredient;
         } else {
+          // 상품명/브랜드명은 품목명 검색으로 전달해야 실제 제품 검색 결과가 나옵니다.
           mode = "name";
+          apiQuery = brand || q;
         }
       }
     }
