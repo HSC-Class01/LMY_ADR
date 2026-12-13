@@ -37,11 +37,11 @@ async function call(url) {
       let payload;
       try { payload = JSON.parse(raw.replace(/^\uFEFF/, "")); }
       catch { throw new Error("HTTP " + response.status + ", JSON이 아닌 응답(" + raw.slice(0, 100).replace(/\s+/g, " ") + ")"); }
-      if (!response.ok) throw new Error("HTTP " + response.status + ": " + raw.slice(0, 240).replace(/\\s+/g, " "));
       const header = payload?.header ?? payload?.response?.header;
       const code = String(header?.resultCode ?? header?.result_code ?? "00");
-      if (!["00", "0000"].includes(code)) {
-        throw new Error("API 코드 " + code + ": " + String(header?.resultMsg ?? header?.result_msg ?? "오류"));
+      if (!response.ok || !["00", "0000"].includes(code)) {
+        const message = String(header?.resultMsg ?? header?.result_msg ?? payload?.message ?? payload?.error ?? JSON.stringify(payload).slice(0, 240));
+        throw new Error("HTTP " + response.status + " / API " + code + ": " + message);
       }
       return payload;
     } catch (error) {
