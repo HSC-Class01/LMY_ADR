@@ -204,15 +204,15 @@ export default function Home() {
     <main className="page-shell">
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark"><Activity size={19} /></span><span>ADR<span className="brand-light"> INSIGHT</span></span></a>
-        <div className="top-meta"><span className="live-dot" /> 2019~2025 · 저장소 데이터 분석</div>
+        <div className="top-meta"><span className="live-dot" /> 공식 공공데이터 기반 의약품 안전정보</div>
         <a className="source-link" href="https://nedrug.mfds.go.kr/bbs/2" target="_blank" rel="noreferrer">공식 출처 <ArrowRight size={14} /></a>
       </header>
 
       <section className="hero">
         <div className="hero-copy">
           <div className="eyebrow"><Sparkles size={14} /> DRUG SAFETY INTELLIGENCE</div>
-          <h1>의약품 이상사례,<br /><em>보고의 흐름</em>을 읽다.</h1>
-          <p>7개년 보고 추이와 증상·효능군별 순위를 비교하고,<br className="desktop-break" /> 수치의 의미와 데이터의 한계를 함께 살펴보세요.</p>
+          <h1>약을 찾을 때,<br /><em>안전정보까지</em> 한눈에.</h1>
+          <p>증상·의약품명·성분명을 한 번에 검색하고,<br className="desktop-break" /> 효능과 복용 주의사항을 공식 자료로 확인하세요.</p>
         </div>
         <div className="hero-art" aria-hidden="true">
           <div className="orb orb-one" /><div className="orb orb-two" />
@@ -221,8 +221,6 @@ export default function Home() {
           <div className="orbit-label label-b"><Activity size={15} /> 이상사례 패턴</div>
         </div>
       </section>
-
-      <AnalysisDashboard />
 
       <section className="search-section unified-search">
         <div className="search-heading"><div><span className="section-kicker">MEDICINE FINDER</span><h2>증상이나 의약품을 검색하세요</h2></div><span className="search-hint">검색할 때 식약처 API 실시간 조회</span></div>
@@ -267,6 +265,8 @@ export default function Home() {
         </div>}
         {statSearched && !statLoading && !statError && statResults.length === 0 && <p className="stats-empty">검색 결과가 없습니다. 현재 자료는 연도별 상위 10개 항목만 포함하므로 다른 검색어를 입력해 보세요.</p>}
       </section>
+
+      <AnalysisDashboard />
 
       {drugResults.length > 0 && <section className="drug-match-list">
         <div className="stats-result-heading"><strong>“{query}” 검색 결과</strong><span>{drugResults.length}개 품목 · 최대 30개 표시</span></div>
