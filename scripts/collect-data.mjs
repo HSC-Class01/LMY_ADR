@@ -148,18 +148,19 @@ async function collectEasyDrugInfo() {
 }
 await collectEasyDrugInfo();
 async function collectDur() {
-  const base = "https://apis.data.go.kr/1471000/DURPrdlstInfoService03/";
+  const base = "https://data.mfds.go.kr/openapi/DURPrdlstInfoService/";
   const operations = [
     { operation:"getUsjntTabooInfoList", typeName:"병용금기", group:"interaction" },
     { operation:"getSpcifyAgrdeTabooInfoList", typeName:"특정연령대금기", group:"caution" },
     { operation:"getPwnmTabooInfoList", typeName:"임부금기", group:"caution" },
-    { operation:"getCpctyAtpnInfoList", typeName:"용량주의", group:"caution" },
-    { operation:"getMdctnPdAtpnInfoList", typeName:"투여기간주의", group:"caution" },
+    { operation:"getCpctyAtentInfoList", typeName:"용량주의", group:"caution" },
+    { operation:"getMdctnPdAtentInfoList", typeName:"투여기간주의", group:"caution" },
     { operation:"getOdsnAtentInfoList", typeName:"노인주의", group:"caution" },
     { operation:"getEfcyDplctInfoList", typeName:"효능군중복", group:"caution" },
     { operation:"getSeobangjeongPartitnAtentInfoList", typeName:"분할주의", group:"caution" }
   ];
   const all = [];
+  const categoryResults = [];
   for (const operation of operations) {
     let pageCount = 0;
     let totalCount = Infinity;
@@ -172,7 +173,7 @@ async function collectDur() {
         const payload = await fetchJson(url);
         const body = payload?.body ?? payload?.response?.body ?? payload;
         const total = Number(body?.totalCount ?? body?.total_count ?? 0);
-        if (Number.isFinite(total) && total > 0) totalCount = total;
+        if (Number.isFinite(total)) totalCount = total;
         const records = findItems(payload);
         if (!records.length) break;
         all.push(...records.map(record => ({
@@ -182,14 +183,24 @@ async function collectDur() {
         if (records.length < 100) break;
         await sleep(250);
       }
+      categoryResults.push({ type:operation.typeName, count:pageCount, ok:true });
       console.log(operation.typeName + ": collected " + pageCount + " records");
     } catch (error) {
-      console.warn(operation.typeName + " collection skipped: " + (error instanceof Error ? error.message : String(error)));
+      const message = error instanceof Error ? error.message : String(error);
+      categoryResults.push({ type:operation.typeName, count:pageCount, ok:false, error:message });
+      console.warn(operation.typeName + " collection failed: " + message);
     }
   }
+  if (!all.length) {
+    throw new Error("DUR API에서 한 건도 수집하지 못했습니다. API 활용신청/승인 상태를 확인하세요. 기존 dur.json은 덮어쓰지 않았습니다.");
+  }
   await fs.writeFile(path.join(dataDir,"dur.json"),JSON.stringify({
-    source:"식품의약품안전처 DUR",updatedAt:new Date().toISOString(),count:all.length,items:all
+    source:"식품의약품안전처 DUR",
+    updatedAt:new Date().toISOString(),
+    count:all.length,
+    categoryResults,
+    items:all
   },null,2) + "\n");
-  console.log("Saved " + all.length + " DUR records");
+  console.log("Saved " + all.length + " DUR records across " + categoryResults.filter(item => item.ok).length + " categories");
 }
 await collectDur();
