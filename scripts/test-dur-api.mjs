@@ -93,11 +93,30 @@ for (const [operation, label] of operations) {
     console.log(label + ": FAILED (" + (error instanceof Error ? error.message : String(error)) + ")");
   }
 }
+// Probe the API's practical page-size limit before attempting a full collection.
+let paginationProbe = { ok: false, requestedRows: 1000, returnedRows: 0, error: "not tested" };
+try {
+  const probeUrl = new URL("getUsjntTabooInfoList03", base);
+  probeUrl.search = new URLSearchParams({ pageNo: "1", numOfRows: "1000", type: "json", typeName: "병용금기" }).toString();
+  const probePayload = await call(probeUrl);
+  const probeBody = probePayload?.body ?? probePayload?.response?.body ?? probePayload;
+  const probeRecords = itemsOf(probePayload);
+  paginationProbe = {
+    ok: true,
+    requestedRows: 1000,
+    returnedRows: probeRecords.length,
+    totalCount: Number(probeBody?.totalCount ?? probeBody?.total_count ?? 0),
+    matchedCatalogCount: probeRecords.filter(record => catalogCodes.has(value(record, ["ITEM_SEQ", "itemSeq", "item_seq"]))).length
+  };
+} catch (error) {
+  paginationProbe = { ok: false, requestedRows: 1000, returnedRows: 0, error: error instanceof Error ? error.message : String(error) };
+}
+
 const output = {
   checkedAt: new Date().toISOString(),
   api: "식품의약품안전처 DUR 품목정보",
   endpointBase: base,
-  keyCount: keys.length,
+  keyCount: keys.length,\n  paginationProbe,
   successCount: results.filter(result => result.ok && result.sampleCount > 0).length,
   results
 };
