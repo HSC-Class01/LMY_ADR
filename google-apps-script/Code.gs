@@ -33,7 +33,7 @@ function saveOfficialTerms(items) {
     const additions = {};
     (items || []).forEach(item => {
       [["name", item.name], ["ingredient", item.ingredient]].forEach(([mode, value]) => {
-        const term = String(value || "").trim().replace(/\\s+/g, " ").slice(0, 100);
+        const term = String(value || "").trim().replace(/\s+/g, " ").slice(0, 100);
         if (!term || term.length < 2 || /[<>\\[\\]{}]/.test(term)) return;
         const key = SHARED_TERM_PREFIX + mode + "_" + Utilities.base64EncodeWebSafe(term.toLocaleLowerCase("ko-KR")).replace(/=+$/g, "");
         additions[key] = JSON.stringify({term:term, mode:mode, updatedAt:now});
@@ -130,7 +130,7 @@ function doGet(e) {
       itemCode:get(o,["itemSeq","ITEM_SEQ","item_seq","품목기준코드"]),
       efficacy:get(o,["efcyQesitm","EFCY_QESITM","efcy_qesitm","EE_DOC_DATA","ee_doc_data","효능효과"]),
       usage:get(o,["useMethodQesitm","USE_METHOD_QESITM","use_method_qesitm"]),
-      warnings:[get(o,["atpnWarnQesitm","ATPN_WARN_QESITM","atpn_warn_qesitm"]),get(o,["atpnQesitm","ATPN_QESITM","atpn_qesitm"])].filter(Boolean).join("\\n"),
+      warnings:[get(o,["atpnWarnQesitm","ATPN_WARN_QESITM","atpn_warn_qesitm"]),get(o,["atpnQesitm","ATPN_QESITM","atpn_qesitm"])].filter(Boolean).join("\n"),
       interactions:get(o,["intrcQesitm","INTRC_QESITM","intrc_qesitm"]),
       adverseEffects:get(o,["seQesitm","SE_QESITM","se_qesitm"]),
       source:mode === "ingredient" ? "식품의약품안전처 의약품 제품 허가정보" : "식품의약품안전처 의약품개요정보(e약은요)"
