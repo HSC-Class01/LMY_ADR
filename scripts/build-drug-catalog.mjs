@@ -32,33 +32,31 @@ for (const record of Array.isArray(easyData.items) ? easyData.items : []) {
   });
 }
 const durByCode = new Map();
-function addDurRecord(itemCode, group, summary) {
-  if (!itemCode) return;
-  if (!durByCode.has(itemCode)) durByCode.set(itemCode, { interaction: [], caution: [] });
-  const bucket = durByCode.get(itemCode)[group === "interaction" ? "interaction" : "caution"];
-  if (!bucket.includes(summary)) bucket.push(summary);
-}
 for (const record of Array.isArray(durData.items) ? durData.items : []) {
-  const itemCode = pick(record, ["ITEM_SEQ", "itemSeq", "item_seq", "item_seq_no"]);
+  const itemCode = pick(record, ["itemCode", "ITEM_SEQ", "itemSeq", "item_seq", "item_seq_no"]);
   if (!itemCode) continue;
-  const group = record._durGroup || (record._durType === "병용금기" ? "interaction" : "caution");
-  const typeName = record._durType || "";
-  const otherCode = pick(record, ["MIXTURE_ITEM_SEQ", "mixtureItemSeq"]);
-  const otherDrug = pick(record, ["MIXTURE_ITEM_NAME", "mixtureItemName", "MIXTURE_INGR_KOR_NAME", "mixtureIngrKorName"]);
-  const itemName = pick(record, ["ITEM_NAME", "itemName", "item_name"]);
-  const ingredient = pick(record, ["INGR_KOR_NAME", "INGR_NAME", "ingrKorName", "ingrName", "MAIN_INGR", "mainIngr"]);
-  const reason = pick(record, ["PROHBT_CONTENT", "prohbtContent", "REMARK", "remark"]);
-  if (group === "interaction") {
-    const forward = [otherDrug ? "병용금기 상대 품목: " + otherDrug : "병용금기", ingredient ? "대상 성분: " + ingredient : "", reason ? "내용: " + reason : ""].filter(Boolean).join("\\n");
-    addDurRecord(itemCode, group, forward);
-    if (otherCode) {
-      const reverse = [itemName ? "병용금기 상대 품목: " + itemName : "병용금기", ingredient ? "대상 성분: " + ingredient : "", reason ? "내용: " + reason : ""].filter(Boolean).join("\\n");
-      addDurRecord(otherCode, group, reverse);
+  const grouped = { interaction: [], caution: [] };
+  if (Array.isArray(record.interactions) || Array.isArray(record.cautions)) {
+    for (const relation of Array.isArray(record.interactions) ? record.interactions : []) {
+      const otherDrug = pick(relation, ["otherItemName", "MIXTURE_ITEM_NAME"]);
+      const ingredient = pick(relation, ["ingredient", "INGR_KOR_NAME", "INGR_NAME"]);
+      const reason = pick(relation, ["reason", "PROHBT_CONTENT", "REMARK"]);
+      grouped.interaction.push([otherDrug ? "병용금기 상대 품목: " + otherDrug : "병용금기", ingredient ? "대상 성분: " + ingredient : "", reason ? "내용: " + reason : ""].filter(Boolean).join(String.fromCharCode(10)));
+    }
+    for (const caution of Array.isArray(record.cautions) ? record.cautions : []) {
+      const ingredient = pick(caution, ["ingredient", "INGR_KOR_NAME", "INGR_NAME"]);
+      const reason = pick(caution, ["reason", "PROHBT_CONTENT", "REMARK"]);
+      grouped.caution.push([pick(caution, ["type", "_durType"]) || "복용 주의", ingredient ? "대상 성분: " + ingredient : "", reason ? "내용: " + reason : ""].filter(Boolean).join(String.fromCharCode(10)));
     }
   } else {
-    const summary = [typeName || "복용 주의", ingredient ? "대상 성분: " + ingredient : "", reason ? "내용: " + reason : ""].filter(Boolean).join("\\n");
-    addDurRecord(itemCode, group, summary);
+    const group = record._durGroup || (record._durType === "병용금기" ? "interaction" : "caution");
+    const otherDrug = pick(record, ["MIXTURE_ITEM_NAME", "mixtureItemName", "MIXTURE_INGR_KOR_NAME", "mixtureIngrKorName"]);
+    const ingredient = pick(record, ["INGR_KOR_NAME", "ingrKorName", "MAIN_INGR", "mainIngr"]);
+    const reason = pick(record, ["PROHBT_CONTENT", "prohbtContent", "REMARK", "remark"]);
+    const title = group === "interaction" ? (otherDrug ? "병용금기 상대 품목: " + otherDrug : "병용금기") : (record._durType || "복용 주의");
+    grouped[group === "interaction" ? "interaction" : "caution"].push([title, ingredient ? "대상 성분: " + ingredient : "", reason ? "내용: " + reason : ""].filter(Boolean).join(String.fromCharCode(10)));
   }
+  durByCode.set(itemCode, grouped);
 }
 const sourceItems = Array.isArray(drugData.items) ? drugData.items : [];
 const items = sourceItems.map(record => {
