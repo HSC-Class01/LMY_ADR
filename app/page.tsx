@@ -179,7 +179,7 @@ export default function Home() {
           ? "해당 효능·효과 문구에서 검색 결과를 찾지 못했습니다. 다른 표현으로 검색해 보세요."
           : "검색 결과가 없습니다. 제품명이나 성분명을 다시 확인해 주세요.");
       }
-      setDrugResults(matches); setResult(matches[0]); loadIngredientMatches(matches[0]); setActiveTab("overview");
+      setDrugResults(matches); setResult(null); setIngredientProducts([]); setActiveTab("overview");
     } catch (e: any) {
       setError(e instanceof Error ? e.message : "검색 결과를 불러오지 못했습니다.");
     } finally { setLoading(false); }
