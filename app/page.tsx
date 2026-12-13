@@ -30,6 +30,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [searchCorrection, setSearchCorrection] = useState("");
   const [loading, setLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("overview");
   const [statQuery, setStatQuery] = useState("");
   const [statType, setStatType] = useState<"symptom" | "class">("symptom");
@@ -123,10 +124,15 @@ export default function Home() {
   async function selectDrug(item: SearchResult) {
     const requestId = ++selectionRequest.current;
     setResult(item);
+    setDetailLoading(true);
     setActiveTab("overview");
-    const [detail] = await Promise.all([loadDrugDetail(item), loadIngredientMatches(item)]);
-    // 사용자가 그 사이 다른 약을 선택했다면 이전 요청의 늦은 응답은 무시합니다.
-    if (requestId === selectionRequest.current) setResult(detail);
+    try {
+      const [detail] = await Promise.all([loadDrugDetail(item), loadIngredientMatches(item)]);
+      // 사용자가 그 사이 다른 약을 선택했다면 이전 요청의 늦은 응답은 무시합니다.
+      if (requestId === selectionRequest.current) setResult(detail);
+    } finally {
+      if (requestId === selectionRequest.current) setDetailLoading(false);
+    }
   }
 
   async function searchDrug(value = query) {
@@ -308,9 +314,9 @@ export default function Home() {
         <nav className="tabs">{tabs.map(([id, label]) => <button key={id} className={activeTab === id ? "active" : ""} onClick={() => setActiveTab(id)}>{label}</button>)}</nav>
         <div className="result-content">
           {activeTab === "overview" && <>
-            <InfoBlock icon={<Sparkles />} title="한눈에 이해하기" text={makePlainSummary(result)} />
-            <InfoBlock icon={<Pill />} title="효능·효과" text={cleanOfficialText(standardizeMedicalTerms(result.efficacy)) || "공식 데이터에 효능·효과 정보가 수록되어 있지 않습니다."} />
-            <InfoBlock icon={<Clock3 />} title="용법·용량" text={cleanOfficialText(standardizeMedicalTerms(result.usage)) || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
+            <InfoBlock icon={<Sparkles />} title="한눈에 이해하기" text={detailLoading ? "상세 허가정보를 불러오는 중입니다. 잠시만 기다려 주세요." : makePlainSummary(result)} />
+            <InfoBlock icon={<Pill />} title="효능·효과" text={detailLoading && !result.efficacy ? "효능·효과 정보를 불러오는 중입니다…" : cleanOfficialText(standardizeMedicalTerms(result.efficacy)) || "공식 데이터에 효능·효과 정보가 수록되어 있지 않습니다."} />
+            <InfoBlock icon={<Clock3 />} title="용법·용량" text={detailLoading && !result.usage ? "용법·용량 정보를 불러오는 중입니다…" : cleanOfficialText(standardizeMedicalTerms(result.usage)) || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
             <p className="detail-meta">업체: {result.company || "정보 없음"} · 품목기준코드: {result.itemCode || "정보 없음"}</p>
           </>}
           {activeTab === "adverse" && <>
