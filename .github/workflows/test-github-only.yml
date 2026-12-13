@@ -33,3 +33,5 @@ jobs:
         run: npm run test:browser
 
 # Re-run validation for the compact bidirectional DUR index.
+
+# Validate expanded symptom alias coverage.
