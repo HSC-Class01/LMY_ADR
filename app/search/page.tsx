@@ -213,7 +213,7 @@ export default function SearchPage() {
   return (
     <main className="page-shell">
       <header className="topbar">
-        <a className="brand" href="#"><span className="brand-mark"><Activity size={19} /></span><span>ADR<span className="brand-light"> INSIGHT</span></span></a>
+        <a className="brand" href={`${BASE_PATH}/`}><span className="brand-mark"><Activity size={19} /></span><span>ADR<span className="brand-light"> INSIGHT</span></span></a>
         <div className="top-meta"><span className="live-dot" /> 공식 공공데이터 기반 의약품 안전정보</div>
         <a className="source-link" href="https://nedrug.mfds.go.kr/bbs/2" target="_blank" rel="noreferrer">공식 출처 <ArrowRight size={14} /></a>
       </header>
