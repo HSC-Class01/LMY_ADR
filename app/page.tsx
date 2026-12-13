@@ -138,9 +138,13 @@ export default function Home() {
       return row[b.length];
     };
     const aliasTarget = aliases[compactTerm];
+    // 증상명은 한 글자 차이로 뜻이 완전히 달라질 수 있어 자동 유사도 보정을 하지 않습니다.
+    // 짧은 검색어(4글자 미만)도 오탐 방지를 위해 명시적 별칭 외에는 보정하지 않습니다.
     const fuzzyCandidates = knownTerms.filter(item => {
       const candidate=normalizeSearch(item.term);
-      return candidate !== compactTerm && Math.abs(candidate.length-compactTerm.length)<=1 && distance(compactTerm,candidate)<=1;
+      return item.mode !== "symptom" && compactTerm.length >= 4 &&
+        candidate.length >= 4 && candidate !== compactTerm &&
+        Math.abs(candidate.length-compactTerm.length)<=1 && distance(compactTerm,candidate)<=1;
     });
     const fuzzyTarget = !aliasTarget && fuzzyCandidates.length===1 ? fuzzyCandidates[0] : undefined;
     const corrected = aliasTarget || fuzzyTarget?.term;
