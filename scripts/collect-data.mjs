@@ -222,14 +222,61 @@ async function collectDur() {
     const failed = categoryResults.filter(item => !item.ok).map(item => item.type + ": " + item.count + "/" + (item.totalCount ?? "확인 불가")).join("; ");
     throw new Error("DUR 전체 수집이 완료되지 않아 기존 dur.json을 유지했습니다. " + (failed || "DUR API에서 한 건도 수집하지 못했습니다."));
   }
-  await fs.writeFile(path.join(dataDir,"dur.json"),JSON.stringify({
+  // Keep each medicine's DUR detail in a small shard. This avoids a single
+  // enormous JSON file and lets the browser fetch only the selected medicine's shard.
+  const updatedAt = new Date().toISOString();
+  const shardGroups = new Map();
+  for (const record of durByCode.values()) {
+    const prefix = String(record.itemCode).slice(0, 3);
+    if (!shardGroups.has(prefix)) shardGroups.set(prefix, []);
+    shardGroups.get(prefix).push(record);
+  }
+  const shardDir = path.join(dataDir, "dur");
+  const nextDir = path.join(dataDir, "dur-next");
+  const backupDir = path.join(dataDir, "dur-previous");
+  await fs.rm(nextDir, { recursive:true, force:true });
+  await fs.mkdir(nextDir, { recursive:true });
+  for (const [prefix, records] of shardGroups) {
+    await fs.writeFile(path.join(nextDir, prefix + ".json"), JSON.stringify({
+      source:"식품의약품안전처 DUR",
+      updatedAt,
+      count:records.length,
+      items:records
+    }) + "\n");
+  }
+  await fs.rm(backupDir, { recursive:true, force:true });
+  let hadPrevious = false;
+  try {
+    await fs.rename(shardDir, backupDir);
+    hadPrevious = true;
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+  try {
+    await fs.rename(nextDir, shardDir);
+  } catch (error) {
+    if (hadPrevious) await fs.rename(backupDir, shardDir);
+    throw error;
+  }
+  if (hadPrevious) await fs.rm(backupDir, { recursive:true, force:true });
+  await fs.writeFile(path.join(dataDir, "dur-index.json"), JSON.stringify({
     source:"식품의약품안전처 DUR",
-    updatedAt:new Date().toISOString(),
+    updatedAt,
+    sourceRecordCount,
+    matchedItemCount:durByCode.size,
+    shardCount:shardGroups.size,
+    prefixes:[...shardGroups.keys()].sort(),
+    categoryResults
+  }, null, 2) + "\n");
+  await fs.writeFile(path.join(dataDir, "dur.json"), JSON.stringify({
+    source:"식품의약품안전처 DUR",
+    updatedAt,
     count:sourceRecordCount,
     matchedItemCount:durByCode.size,
+    shardCount:shardGroups.size,
     categoryResults,
-    items:[...durByCode.values()]
-  },null,2) + "\n");
-  console.log("Saved " + sourceRecordCount + " source DUR records, indexed to " + durByCode.size + " catalog medicines");
+    items:[]
+  }, null, 2) + "\n");
+  console.log("Saved " + sourceRecordCount + " source DUR records in " + shardGroups.size + " shards for " + durByCode.size + " catalog medicines");
 }
 await collectDur();
