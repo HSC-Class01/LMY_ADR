@@ -169,7 +169,7 @@ export default function Home() {
         data = await requestSearch(lookupMode);
       }
       if (data.error) throw new Error(data.error);
-      const matches: SearchResult[] = Array.isArray(data.items) ? data.items : [];
+      const matches: SearchResult[] = Array.isArray(data.items) ? (data.items as SearchResult[]) : [];
       if (!matches.length) {
         throw new Error(lookupMode === "symptom"
           ? "해당 효능·효과 문구에서 검색 결과를 찾지 못했습니다. 다른 표현으로 검색해 보세요."
