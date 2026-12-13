@@ -9,7 +9,7 @@ const keys = [...new Set([
 ].map(value => (value || "").trim()).filter(Boolean))];
 if (!keys.length) throw new Error("GitHub Actions에 API key secrets가 설정되어 있지 않습니다.");
 
-const base = "https://apis.data.go.kr/1471000/DURPrdlstInfoService03/";
+const base = "https://apis.data.go.kr/1470000/DURPrdlstInfoService/";
 const operations = [
   ["getUsjntTabooInfoList", "병용금기"],
   ["getSpcifyAgrdeTabooInfoList", "특정연령대금기"],
