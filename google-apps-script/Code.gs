@@ -92,7 +92,7 @@ function doGet(e) {
         apiQuery = q;
       }
     }
-    if (!["symptom", "name", "ingredient"].includes(mode)) throw new Error("지원하지 않는 검색 방식입니다.");
+    if (!["symptom", "name", "ingredient", "detail"].includes(mode)) throw new Error("지원하지 않는 검색 방식입니다.");
 
     // 의약품 제품 허가정보 API의 item_ingr_name은 영문 주성분명으로 조회해야 합니다.
     // 한글 검색어를 그대로 보내면 정상 응답이어도 검색 건수가 0건이 될 수 있습니다.
@@ -123,9 +123,10 @@ function doGet(e) {
       .map(k => props.getProperty(k)).filter(Boolean);
     if (!keys.length) throw new Error("Apps Script 설정에 공공데이터 API 키가 없습니다.");
 
-    const params = { pageNo: "1", numOfRows: "30", type: "json" };
+    const params = { pageNo: "1", numOfRows: mode === "detail" ? "10" : "30", type: "json" };
     let endpoint = EASY_API;
-    if (mode === "symptom") params.efcyQesitm = apiQuery;
+    if (mode === "detail") params.itemSeq = q;
+    else if (mode === "symptom") params.efcyQesitm = apiQuery;
     else if (mode === "name") params.itemName = apiQuery;
     else { endpoint = PRODUCT_API; params.item_ingr_name = apiQuery; }
 
