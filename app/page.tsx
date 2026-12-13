@@ -84,19 +84,20 @@ export default function Home() {
   }
 
   async function loadDrugDetail(item: SearchResult) {
-    if (!item.itemCode || !DRUG_API_URL) return item;
+    const itemCode = item.itemCode;
+    if (!itemCode || !DRUG_API_URL) return item;
     try {
       const data = await new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
         const callbackName = `adrDetail_${Date.now()}_${Math.random().toString(36).slice(2)}`;
         const script = document.createElement("script");
-        const params = new URLSearchParams({mode:"detail", q:item.itemCode, callback:callbackName});
+        const params = new URLSearchParams({mode:"detail", q:String(itemCode), callback:callbackName});
         const cleanup = () => { delete (window as any)[callbackName]; script.remove(); };
         (window as any)[callbackName] = (payload: {items?:SearchResult[];error?:string}) => { cleanup(); resolve(payload); };
         script.onerror = () => { cleanup(); reject(new Error("상세 허가정보를 불러오지 못했습니다.")); };
         script.src = `${DRUG_API_URL}${DRUG_API_URL.includes("?") ? "&" : "?"}${params.toString()}`;
         document.body.appendChild(script);
       });
-      const detail = Array.isArray(data.items) ? data.items.find(x => x.itemCode === item.itemCode) || data.items[0] : undefined;
+      const detail = Array.isArray(data.items) ? data.items.find(x => x.itemCode === itemCode) || data.items[0] : undefined;
       if (!detail) return item;
       return {
         ...item,
