@@ -145,10 +145,10 @@ export default function Home() {
     setSearchCorrection(corrected && normalizeSearch(term)!==compactTerm ? `“${originalTerm}”을(를) “${term}”으로 보정해 ${lookupMode==="symptom"?"증상":"의약품"} 검색했어요.` : "");
     setQuery(term); if (lookupMode !== searchMode) setSearchMode(lookupMode); setLoading(true); setError(""); setResult(null); setDrugResults([]); setIngredientProducts([]);
     try {
-      const data = await new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
+      const requestSearch = (mode: string) => new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
         const callbackName = `adrCallback_${Date.now()}_${Math.random().toString(36).slice(2)}`;
         const script = document.createElement("script");
-        const params = new URLSearchParams({ mode: "auto", q: term, callback: callbackName });
+        const params = new URLSearchParams({ mode, q: term, callback: callbackName });
         const cleanup = () => {
           delete (window as any)[callbackName];
           script.remove();
@@ -161,6 +161,11 @@ export default function Home() {
         script.src = `${DRUG_API_URL}${DRUG_API_URL.includes("?") ? "&" : "?"}${params.toString()}`;
         document.body.appendChild(script);
       });
+      let data = await requestSearch("auto");
+      // 구버전 Apps Script가 auto 모드를 모를 때는 프론트에서 판별한 검색 방식으로 재시도
+      if (data.error && data.error.includes("지원하지 않는 검색 방식")) {
+        data = await requestSearch(lookupMode);
+      }
       if (data.error) throw new Error(data.error);
       const matches: SearchResult[] = Array.isArray(data.items) ? data.items : [];
       if (!matches.length) {
