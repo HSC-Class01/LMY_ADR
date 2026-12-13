@@ -15,7 +15,7 @@ type AdverseResult = { year: number; rank: number; name: string; originalName?: 
 type SearchResult = {
   name?: string; ingredient?: string; company?: string; itemCode?: string;
   efficacy?: string; usage?: string; warnings?: string; precautions?: string; interactions?: string;
-  adverseEffects?: string; source?: string;
+  adverseEffects?: string; storage?: string; openDate?: string; updateDate?: string; source?: string;
 };
 type SearchMode = "auto" | "symptom" | "name" | "ingredient";
 
@@ -264,8 +264,8 @@ export default function Home() {
             <p className="detail-meta">업체: {result.company || "정보 없음"} · 품목기준코드: {result.itemCode || "정보 없음"}</p>
           </>}
           {activeTab === "adverse" && <>
-            <InfoBlock icon={<Activity />} title="허가사항에 기재된 부작용" text={cleanOfficialText(standardizeMedicalTerms(result.adverseEffects)) || "이 품목의 부작용 상세 정보가 현재 조회 결과에 포함되지 않았습니다. 정보가 없다는 뜻이 부작용이 없다는 의미는 아닙니다."} />
-            <p className="safety-note">아래 내용은 공식 허가정보에 기재된 내용입니다. 실제 증상과 개인별 위험도는 다를 수 있으며, 이상 증상이 나타나면 복용을 계속할지 임의로 판단하지 말고 의사 또는 약사와 상담하세요.</p>
+            <InfoBlock icon={<Activity />} title="허가사항에 기재된 이상반응(부작용)" text={cleanOfficialText(standardizeMedicalTerms(result.adverseEffects)) || "이 품목의 부작용 정보가 현재 조회 결과에 수록되어 있지 않습니다. 정보 미수록은 부작용이 없다는 의미가 아닙니다."} />
+            <p className="safety-note">아래 내용은 식품의약품안전처 의약품개요정보에 수록된 허가사항입니다. 실제 발생 여부와 정도는 개인별로 다를 수 있습니다. 심한 이상 증상이나 급격한 악화가 있으면 즉시 의료기관의 도움을 받으세요.</p>
           </>}
           {activeTab === "interaction" && <>
             <InfoBlock icon={<ShieldAlert />} title="공식 정보에 기재된 상호작용" text={cleanOfficialText(standardizeMedicalTerms(result.interactions)) || "현재 품목 정보에 상호작용 설명이 수록되어 있지 않습니다. 이는 병용금기·병용주의가 없다는 뜻이 아니며, DUR 확인이 별도로 필요합니다."} />
@@ -275,10 +275,11 @@ export default function Home() {
             <InfoBlock icon={<ShieldAlert />} title="복용 전 확인할 경고" text={cleanOfficialText(standardizeMedicalTerms(result.warnings)) || "별도의 경고 문구가 현재 조회 결과에 포함되어 있지 않습니다. 경고가 없다는 뜻은 아니므로 아래 사용상 주의사항과 공식 허가정보도 확인하세요."} />
             <InfoBlock icon={<BookOpen />} title="사용상의 주의사항" text={cleanOfficialText(standardizeMedicalTerms(result.precautions)) || "사용상의 주의사항 상세 정보가 현재 조회 결과에 포함되어 있지 않습니다. 정보 미수록은 주의사항이 없다는 의미가 아닙니다."} />
             <InfoBlock icon={<Clock3 />} title="용법·용량" text={cleanOfficialText(standardizeMedicalTerms(result.usage)) || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
-            <p className="safety-note">복용 대상, 기저질환, 임신·수유 여부, 다른 약 복용 여부에 따라 주의사항이 달라질 수 있습니다. 개인별 복용 가능 여부는 의사 또는 약사에게 확인하세요.</p>
+            <InfoBlock icon={<BookOpen />} title="보관 방법" text={cleanOfficialText(standardizeMedicalTerms(result.storage)) || "보관 방법 정보가 현재 조회 결과에 수록되어 있지 않습니다."} />
+            <p className="safety-note">이 화면은 조회된 품목의 일반적인 허가정보를 보여줍니다. 개인별 복용 가능 여부를 판정하지 않으며, 기저질환·임신 및 수유·연령·다른 약 복용 여부에 따른 판단은 의사 또는 약사에게 확인하세요. 전체 병용금기·연령금기·임부금기 정보가 모두 포함된 것은 아닙니다.</p>
           </>}
         </div>
-        <p className="source-foot">출처: {result.source || "식품의약품안전처 의약품안전나라 / 식의약 데이터 포털"}</p>
+        <p className="source-foot">출처: {result.source || "식품의약품안전처 의약품안전나라 / 식의약 데이터 포털"}{result.updateDate ? ` · 자료 수정일: ${result.updateDate}` : ""}{result.openDate ? ` · 공개일: ${result.openDate}` : ""}</p>
       </section>}
       {drugResults.length > 0 && <section className="drug-match-list">
         <div className="stats-result-heading"><strong>“{standardizeMedicalTerms(query)}” 검색 결과</strong><span>{drugResults.length}개 품목 · 최대 30개 표시</span></div>
