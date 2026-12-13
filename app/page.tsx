@@ -139,14 +139,14 @@ export default function Home() {
     } catch { /* 공유 사전 조회가 실패해도 기본 검색은 계속 진행 */ }
     const knownTerms: Array<{ term: string; mode: SearchMode }> = [
       ...["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","타이레놀","부루펜","애드빌","탁센","게보린","펜잘","판콜","판피린"].map(term => ({term, mode: term === "이부프로펜" || term === "아세트아미노펜" || term === "아스피린" || term === "나프록센" || term === "덱시부프로펜" || term === "로라타딘" || term === "세티리진" || term === "펙소페나딘" || term === "파모티딘" || term === "오메프라졸" || term === "판토프라졸" || term === "암브록솔" || term === "아세틸시스테인" ? "ingredient" as SearchMode : "name" as SearchMode })),
-      ...["두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","어지러움","발진","가려움","알레르기"].map(term => ({term, mode:"symptom" as SearchMode})),
+      ...["두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","구토","메스꺼움","어지러움","어지럼증","현기증","발진","가려움","알레르기","천식","비염","위염","위궤양","역류성식도염","류마티스 관절염","골관절염","고혈압","당뇨병","해열진통제","진통제","해열제","소염진통제","항히스타민제","기침약","진해거담제","거담제","소화제","제산제","위장약","멀미약"].map(term => ({term, mode:"symptom" as SearchMode})),
       ...sharedTerms
     ].filter((item, index, all) => all.findIndex(other => normalizeSearch(other.term) === normalizeSearch(item.term)) === index);
     const detectMode = (value: string): SearchMode => {
       const normalized = normalizeSearch(value);
       const exact = knownTerms.find(item => normalizeSearch(item.term) === normalized);
       if (exact) return exact.mode;
-      const symptomTerms = ["두통","편두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","어지러움","발진","가려움","알레르기","두드러기","관절통","치통","생리통","멀미","불면","피로","해열","감기"];
+      const symptomTerms = ["두통","편두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","구토","메스꺼움","어지러움","어지럼증","현기증","발진","가려움","알레르기","두드러기","관절통","치통","생리통","멀미","불면","피로","해열","감기","천식","비염","위염","위궤양","역류성식도염","류마티스관절염","골관절염","고혈압","당뇨병","해열진통제","진통제","해열제","소염진통제","항히스타민제","기침약","진해거담제","거담제","소화제","제산제","위장약","멀미약"];
       if (symptomTerms.some(term => normalized === normalizeSearch(term) || normalized.includes(normalizeSearch(term)))) return "symptom";
       const ingredientTerms = ["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","살리실산","레바미피드","돔페리돈"];
       if (ingredientTerms.some(term => normalized === normalizeSearch(term) || normalized.includes(normalizeSearch(term)))) return "ingredient";
@@ -155,7 +155,10 @@ export default function Home() {
     const aliases: Record<string, string> = {
       "이브부루펜":"이부프로펜", "이브프로펜":"이부프로펜", "이부부루펜":"이부프로펜", "이부프로핀":"이부프로펜",
       "타이레놀ㄹ":"타이레놀", "아스피린ㄴ":"아스피린", "두통증":"두통", "발열증상":"발열",
-      "소화불랴":"소화불량", "어지러움증":"어지러움", "가래기침":"기침"
+      "소화불랴":"소화불량", "어지러움증":"어지러움", "어지럼증":"어지러움", "현기증":"어지러움",
+      "토함":"구토", "메스꺼움":"구역", "울렁거림":"구역", "오심":"구역",
+      "기관지천식":"천식", "류마티양관절염":"류마티스 관절염", "류마티스성관절염":"류마티스 관절염",
+      "가래기침":"기침"
     };
     const distance = (a: string, b: string) => {
       const row = Array.from({length:b.length + 1}, (_,i) => i);
