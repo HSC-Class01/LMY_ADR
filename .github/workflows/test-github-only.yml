@@ -45,3 +45,5 @@ jobs:
 # Re-run after removing legacy DUR fields from the catalog builder.
 
 # Retry with substring matching for formatted DUR warning text.
+
+# Verify bounded retry and timeout behavior in the collector.
