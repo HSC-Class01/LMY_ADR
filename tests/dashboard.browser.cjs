@@ -59,6 +59,8 @@ const server = http.createServer((request, response) => {
     await page.locator('.drug-match').first().click();
     await page.locator('.results-panel .result-title h2').waitFor();
     assert.match(await page.locator('.results-panel .result-title h2').textContent(), /타이레놀/);
+    await page.getByText('식약처 DUR 병용금기', { exact: true }).waitFor();
+    await page.getByText('식약처 DUR 복용 주의', { exact: true }).waitFor();
 
     await page.getByLabel('의약품 검색').fill('아세트아미노펜');
     await page.locator('.search-box button.search-button').click();
@@ -69,6 +71,15 @@ const server = http.createServer((request, response) => {
     await page.locator('.search-box button.search-button').click();
     await page.locator('.drug-match').first().waitFor({ timeout: 20000 });
     assert.ok(await page.locator('.drug-match').count() > 0, 'symptom search should return products');
+
+    // Common wording, disease names, and therapeutic classes must resolve to
+    // actual efficacy-text matches rather than merely showing an alias message.
+    for (const term of ['어지럼증', '울렁거림', '토함', '기관지천식', '해열진통제']) {
+      await page.getByLabel('의약품 검색').fill(term);
+      await page.locator('.search-box button.search-button').click();
+      await page.locator('.drug-match').first().waitFor({ timeout: 20000 });
+      assert.ok(await page.locator('.drug-match').count() > 0, term + ' should return medicine results');
+    }
 
     for (const file of ['adr-analysis.json', 'adr-search.json', 'adr-annual-total-2025-12-31.csv', 'adr-symptoms-2025-12-31.csv', 'adr-efficacy-groups-2025-12-31.csv']) {
       assert.equal((await page.request.get(base + 'data/' + file)).status(), 200);
