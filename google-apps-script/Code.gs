@@ -65,18 +65,41 @@ function doGet(e) {
       const normalized = compact(q);
       const shared = getSharedTerms();
       const exact = shared.find(item => compact(item.term) === normalized);
-      const symptoms = ["두통","편두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","어지러움","발진","가려움","알레르기","두드러기","관절통","치통","생리통","멀미","불면","피로","해열","감기"];
+      // 일반 표현·동의어를 식약처 효능·효과 검색어로 정규화합니다.
+      const aliases = {
+        "어지럼증":"어지러움", "현기증":"어지러움", "핑도는 느낌":"어지러움",
+        "토함":"구토", "토할것같음":"구역", "메스꺼움":"구역", "울렁거림":"구역", "오심":"구역",
+        "열":"발열", "몸살":"감기", "목아픔":"인후통", "목통증":"인후통",
+        "콧물":"비염", "코막힘":"비염", "재채기":"비염",
+        "속쓰림":"위염", "배탈":"소화불량", "배아픔":"복통",
+        "천식":"천식", "기관지천식":"천식",
+        "류마티양관절염":"류마티스관절염", "류마티스성관절염":"류마티스관절염"
+      };
+      const diseases = ["천식","알레르기비염","비염","위염","위궤양","십이지장궤양","역류성식도염","류마티스관절염","골관절염","고혈압","당뇨병","편두통"];
+      const symptoms = ["두통","편두통","발열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","비염","소화불량","위염","속쓰림","설사","변비","구역","구토","어지러움","발진","가려움","알레르기","두드러기","관절통","치통","생리통","멀미","불면","피로","해열","감기","천식","위궤양","십이지장궤양","역류성식도염","류마티스관절염","골관절염","고혈압","당뇨병"];
+      const drugClasses = {
+        "해열진통제":"해열", "진통제":"통증", "해열제":"해열",
+        "소염진통제":"염증", "항히스타민제":"알레르기", "알레르기약":"알레르기",
+        "기침약":"기침", "진해거담제":"기침", "거담제":"가래",
+        "소화제":"소화불량", "제산제":"속쓰림", "위장약":"소화불량",
+        "멀미약":"멀미", "수면제":"불면"
+      };
       const ingredients = ["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","살리실산","레바미피드","돔페리돈"];
       const brands = {"타이레놀":"아세트아미노펜","부루펜":"이부프로펜","애드빌":"이부프로펜","탁센":"나프록센"};
-      const symptom = symptoms.find(term => normalized.includes(compact(term)));
+      const aliasKey = Object.keys(aliases).find(term => normalized === compact(term));
+      const normalizedQuery = aliasKey ? aliases[aliasKey] : q;
+      const normalizedSearch = compact(normalizedQuery);
+      const drugClass = Object.keys(drugClasses).find(term => normalized.includes(compact(term)));
+      const symptom = symptoms.find(term => normalizedSearch.includes(compact(term))) || (drugClass ? drugClasses[drugClass] : "");
+      const disease = diseases.find(term => normalizedSearch.includes(compact(term)));
       const brand = Object.keys(brands).find(term => normalized.includes(compact(term)));
       const ingredient = ingredients.find(term => normalized.includes(compact(term))) ||
         shared.find(item => item.mode === "ingredient" && normalized.includes(compact(item.term)))?.term;
       // 기본 의약품 사전의 정확한 분류를 공용 사전보다 우선합니다.
       // 과거 검색에서 같은 용어가 제품명(name)으로 저장되어 성분 검색을 덮어쓰는 문제를 방지합니다.
-      if (symptom) {
+      if (symptom || disease || drugClass) {
         mode = "symptom";
-        apiQuery = symptom;
+        apiQuery = symptom || disease || normalizedQuery;
         requiredIngredient = ingredient || (brand ? brands[brand] : "");
       } else if (ingredient) {
         mode = "ingredient";
