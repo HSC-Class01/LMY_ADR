@@ -86,6 +86,7 @@ async function collectProducts() {
     const items = findItems(payload);
     if (!items.length) break;
     all.push(...items.map(normalizeProduct).filter(item => item.name));
+    if (page === 1 || page % 10 === 0 || all.length >= totalCount) console.log(`의약품 허가정보 진행: ${all.length}/${totalCount}건 (페이지 ${page})`);
     if (items.length < pageSize) break;
     await sleep(250);
   }
@@ -126,6 +127,7 @@ async function collectEasyDrugInfo() {
       const items = findItems(payload);
       if (!items.length) break;
       all.push(...items);
+      if (page === 1 || page % 10 === 0 || all.length >= totalCount) console.log(`e약은요 진행: ${all.length}/${totalCount}건 (페이지 ${page})`);
       if (items.length < pageSize) break;
       await sleep(250);
     }
@@ -217,6 +219,7 @@ async function collectDur() {
           }
         }
         pageCount += records.length;
+        if (page === 1 || page % 10 === 0 || pageCount >= totalCount) console.log(`${operation.typeName} 진행: ${pageCount}/${totalCount}건 (페이지 ${page})`);
         if (records.length < pageSize) break;
         await sleep(250);
       }
