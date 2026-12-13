@@ -37,12 +37,19 @@ export default function Home() {
   const [statSearched, setStatSearched] = useState(false);
   const DRUG_API_URL = process.env.NEXT_PUBLIC_DRUG_API_URL || "";
   const relatedSearches: Record<string, string[]> = {
-    "이부프로펜": ["부루펜", "덱시부프로펜", "나프록센", "두통", "발열", "근육통"],
+    "이부프로펜": ["부루펜", "애드빌", "덱시부프로펜", "나프록센", "두통", "발열", "근육통"],
     "아세트아미노펜": ["타이레놀", "두통", "발열", "해열진통제"],
     "아스피린": ["두통", "해열진통제", "살리실산"],
+    "타이레놀": ["아세트아미노펜", "두통", "발열", "해열진통제"],
+    "부루펜": ["이부프로펜", "두통", "발열", "근육통"],
+    "덱시부프로펜": ["이부프로펜", "두통", "발열", "근육통"],
+    "나프록센": ["이부프로펜", "두통", "관절통", "근육통"],
     "두통": ["편두통", "긴장성 두통", "발열", "이부프로펜", "아세트아미노펜"],
+    "편두통": ["두통", "구역", "빛 민감", "긴장성 두통"],
     "발열": ["해열", "두통", "감기", "아세트아미노펜", "이부프로펜"],
     "기침": ["가래", "인후통", "감기", "암브록솔", "아세틸시스테인"],
+    "가래": ["기침", "기관지염", "암브록솔", "아세틸시스테인"],
+    "인후통": ["기침", "감기", "발열"],
     "소화불량": ["속쓰림", "복통", "더부룩함", "오메프라졸", "파모티딘"],
     "콧물": ["코막힘", "재채기", "알레르기", "로라타딘", "세티리진"],
     "가려움": ["발진", "두드러기", "알레르기", "세티리진", "로라타딘"]
@@ -55,10 +62,29 @@ export default function Home() {
     if (!originalTerm) return;
     const normalizeSearch = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\s·.,()_-]/g, "");
     const compactTerm = normalizeSearch(originalTerm);
+    if (!DRUG_API_URL) {
+      setError("Google Apps Script API 주소가 아직 연결되지 않았습니다. 배포 후 주소를 등록해 주세요.");
+      return;
+    }
+    let sharedTerms: Array<{term:string; mode:SearchMode}> = [];
+    try {
+      const shared = await new Promise<{terms?:Array<{term:string;mode:SearchMode}>}>((resolve, reject) => {
+        const callbackName = `adrTerms_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+        const script = document.createElement("script");
+        const params = new URLSearchParams({mode:"terms", q:"dictionary", callback:callbackName});
+        const cleanup = () => { delete (window as any)[callbackName]; script.remove(); };
+        (window as any)[callbackName] = (payload: {terms?:Array<{term:string;mode:SearchMode}>}) => { cleanup(); resolve(payload); };
+        script.onerror = () => { cleanup(); reject(new Error("공용 검색 사전을 불러오지 못했습니다.")); };
+        script.src = `${DRUG_API_URL}${DRUG_API_URL.includes("?") ? "&" : "?"}${params.toString()}`;
+        document.body.appendChild(script);
+      });
+      sharedTerms = Array.isArray(shared.terms) ? shared.terms : [];
+    } catch { /* 공유 사전 조회가 실패해도 기본 검색은 계속 진행 */ }
     const knownTerms: Array<{ term: string; mode: SearchMode }> = [
       ...["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","타이레놀","부루펜","애드빌","탁센","게보린","펜잘","판콜","판피린"].map(term => ({term, mode: term === "이부프로펜" || term === "아세트아미노펜" || term === "아스피린" || term === "나프록센" || term === "덱시부프로펜" || term === "로라타딘" || term === "세티리진" || term === "펙소페나딘" || term === "파모티딘" || term === "오메프라졸" || term === "판토프라졸" || term === "암브록솔" || term === "아세틸시스테인" ? "ingredient" as SearchMode : "name" as SearchMode })),
-      ...["두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","어지러움","발진","가려움","알레르기"].map(term => ({term, mode:"symptom" as SearchMode}))
-    ];
+      ...["두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","어지러움","발진","가려움","알레르기"].map(term => ({term, mode:"symptom" as SearchMode})),
+      ...sharedTerms
+    ].filter((item, index, all) => all.findIndex(other => normalizeSearch(other.term) === normalizeSearch(item.term)) === index);
     const aliases: Record<string, string> = {
       "이브부루펜":"이부프로펜", "이브프로펜":"이부프로펜", "이부부루펜":"이부프로펜", "이부프로핀":"이부프로펜",
       "타이레놀ㄹ":"타이레놀", "아스피린ㄴ":"아스피린", "두통증":"두통", "발열증상":"발열",
@@ -88,10 +114,6 @@ export default function Home() {
       ? (knownTerms.find(item => item.term === aliasTarget)?.mode || searchMode)
       : fuzzyTarget?.mode || searchMode;
     setSearchCorrection(corrected && normalizeSearch(term)!==compactTerm ? `“${originalTerm}”을(를) “${term}”으로 보정해 ${lookupMode==="symptom"?"증상":"의약품"} 검색했어요.` : "");
-    if (!DRUG_API_URL) {
-      setError("Google Apps Script API 주소가 아직 연결되지 않았습니다. 배포 후 주소를 등록해 주세요.");
-      return;
-    }
     setQuery(term); if (lookupMode !== searchMode) setSearchMode(lookupMode); setLoading(true); setError(""); setResult(null); setDrugResults([]);
     try {
       const data = await new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
