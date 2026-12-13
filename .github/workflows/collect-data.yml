@@ -1,5 +1,7 @@
 name: Collect public medicine data
 on:
+  schedule:
+    - cron: '17 18 * * 1' # 매주 화요일 03:17 KST
   workflow_dispatch:
 permissions:
   contents: write
