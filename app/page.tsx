@@ -59,7 +59,7 @@ export default function Home() {
 
 
   async function loadIngredientMatches(item: SearchResult) {
-    const ingredient = String(item.ingredient || "").split(/[;,，；]/)[0].trim();
+    const ingredient = String(item.ingredient || "").split(/[;,，；]/)[0].replace(/\\d+(?:\\.\\d+)?\\s*(mg|g|μg|mcg|㎎|㎍)?/gi, "").replace(/\\s+/g, " ").trim();
     if (!ingredient || !DRUG_API_URL) { setIngredientProducts([]); return; }
     try {
       const data = await new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
