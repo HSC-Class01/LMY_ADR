@@ -39,7 +39,7 @@ export default function Home() {
   const [statError, setStatError] = useState("");
   const [statLoading, setStatLoading] = useState(false);
   const [statSearched, setStatSearched] = useState(false);
-  const DRUG_API_URL = process.env.NEXT_PUBLIC_DRUG_API_URL || "";
+  const catalogRef = useRef<Promise<SearchResult[]> | null>(null);
   const relatedSearches: Record<string, string[]> = {
     "이부프로펜": ["부루펜", "애드빌", "덱시부프로펜", "나프록센", "두통", "발열", "근육통"],
     "아세트아미노펜": ["타이레놀", "두통", "발열", "해열진통제"],
@@ -60,6 +60,23 @@ export default function Home() {
   };
   const relatedTerms = relatedSearches[query.trim()] || relatedSearches[query.trim().toLocaleLowerCase("ko-KR")] || [];
 
+  async function getDrugCatalog(): Promise<SearchResult[]> {
+    if (!catalogRef.current) {
+      catalogRef.current = fetch(`${BASE_PATH}/data/drug-catalog.json`, { cache: "force-cache" })
+        .then(async response => {
+          if (!response.ok) throw new Error("의약품 데이터 파일을 불러오지 못했습니다.");
+          const payload = await response.json();
+          return Array.isArray(payload.items) ? payload.items as SearchResult[] : [];
+        })
+        .catch(error => { catalogRef.current = null; throw error; });
+    }
+    return catalogRef.current;
+  }
+
+  const normalizeCatalogTerm = (value: string) =>
+    String(value || "").toLocaleLowerCase("ko-KR").replace(/[\s·.,()_-]/g, "");
+
+
   useEffect(() => {
     if (!loading && (drugResults.length > 0 || error)) {
       document.getElementById("search-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -68,57 +85,35 @@ export default function Home() {
 
 
   async function loadIngredientMatches(item: SearchResult) {
-    const ingredient = String(item.ingredient || "").split(/[;,，；]/)[0].replace(/\d+(?:\.\d+)?\s*(mg|g|μg|mcg|㎎|㎍)?/gi, "").replace(/\s+/g, " ").trim();
-    if (!ingredient || !DRUG_API_URL) { setIngredientProducts([]); return; }
+    const ingredient = String(item.ingredient || "").split(/[;,，；]/)[0]
+      .replace(/\d+(?:\.\d+)?\s*(mg|g|μg|mcg|㎎|㎍)?/gi, "").replace(/\s+/g, " ").trim();
+    if (!ingredient) { setIngredientProducts([]); return; }
     try {
-      const data = await new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
-        const callbackName = `adrIngredient_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-        const script = document.createElement("script");
-        const params = new URLSearchParams({mode:"ingredient", q:ingredient, callback:callbackName});
-        const cleanup = () => { delete (window as any)[callbackName]; script.remove(); };
-        (window as any)[callbackName] = (payload: {items?:SearchResult[];error?:string}) => { cleanup(); resolve(payload); };
-        script.onerror = () => { cleanup(); reject(new Error("성분별 품목 정보를 불러오지 못했습니다.")); };
-        script.src = `${DRUG_API_URL}${DRUG_API_URL.includes("?") ? "&" : "?"}${params.toString()}`;
-        document.body.appendChild(script);
-      });
-      setIngredientProducts(Array.isArray(data.items) ? data.items : []);
+      const catalog = await getDrugCatalog();
+      const target = normalizeCatalogTerm(ingredient);
+      const matches = catalog.filter(candidate => {
+        const candidateIngredient = normalizeCatalogTerm(String(candidate.ingredient || ""));
+        return candidateIngredient.includes(target) || target.includes(candidateIngredient);
+      }).filter(candidate => candidate.itemCode !== item.itemCode).slice(0, 12);
+      setIngredientProducts(matches);
     } catch { setIngredientProducts([]); }
   }
 
   async function loadDrugDetail(item: SearchResult) {
-    const itemCode = item.itemCode;
-    if (!itemCode || !DRUG_API_URL) return item;
+    if (!item.itemCode) return item;
     try {
-      const data = await new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
-        const callbackName = `adrDetail_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-        const script = document.createElement("script");
-        const params = new URLSearchParams({mode:"detail", q:String(itemCode), callback:callbackName});
-        const cleanup = () => { delete (window as any)[callbackName]; script.remove(); };
-        (window as any)[callbackName] = (payload: {items?:SearchResult[];error?:string}) => { cleanup(); resolve(payload); };
-        script.onerror = () => { cleanup(); reject(new Error("상세 허가정보를 불러오지 못했습니다.")); };
-        script.src = `${DRUG_API_URL}${DRUG_API_URL.includes("?") ? "&" : "?"}${params.toString()}`;
-        document.body.appendChild(script);
-      });
-      // 상세 응답은 반드시 선택한 품목기준코드와 일치해야 합니다.
-      // 코드가 없거나 다른 품목이면 첫 번째 결과를 대신 사용하지 않습니다.
-      const detail = Array.isArray(data.items)
-        ? data.items.find(x => String(x.itemCode || "").trim() === String(itemCode).trim())
-        : undefined;
+      const catalog = await getDrugCatalog();
+      const detail = catalog.find(candidate => String(candidate.itemCode || "") === String(item.itemCode));
       if (!detail) return item;
-
-      // 검색 결과에 이미 값이 있으면 상세 API의 빈 값/불완전한 값으로 덮어쓰지 않습니다.
       const merged: SearchResult = { ...item };
       for (const [key, value] of Object.entries(detail)) {
         if (["name", "company", "itemCode"].includes(key)) continue;
-        const currentValue = (merged as any)[key];
-        const hasCurrentValue = currentValue !== undefined && currentValue !== null && String(currentValue).trim() !== "";
-        const hasDetailValue = value !== undefined && value !== null && String(value).trim() !== "";
-        if (!hasCurrentValue && hasDetailValue) (merged as any)[key] = value;
+        const current = (merged as any)[key];
+        if ((current === undefined || current === null || String(current).trim() === "") &&
+            value !== undefined && value !== null && String(value).trim() !== "") (merged as any)[key] = value;
       }
       return merged;
-    } catch {
-      return item;
-    }
+    } catch { return item; }
   }
 
   async function selectDrug(item: SearchResult) {
@@ -138,113 +133,82 @@ export default function Home() {
   async function searchDrug(value = query) {
     const originalTerm = value.trim();
     if (!originalTerm) return;
-    const normalizeSearch = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\s·.,()_-]/g, "");
-    const compactTerm = normalizeSearch(originalTerm);
-    if (!DRUG_API_URL) {
-      setError("Google Apps Script API 주소가 아직 연결되지 않았습니다. 배포 후 주소를 등록해 주세요.");
-      return;
-    }
-    let sharedTerms: Array<{term:string; mode:SearchMode}> = [];
-    try {
-      const shared = await new Promise<{terms?:Array<{term:string;mode:SearchMode}>}>((resolve, reject) => {
-        const callbackName = `adrTerms_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-        const script = document.createElement("script");
-        const params = new URLSearchParams({mode:"terms", q:"dictionary", callback:callbackName});
-        const cleanup = () => { delete (window as any)[callbackName]; script.remove(); };
-        (window as any)[callbackName] = (payload: {terms?:Array<{term:string;mode:SearchMode}>}) => { cleanup(); resolve(payload); };
-        script.onerror = () => { cleanup(); reject(new Error("공용 검색 사전을 불러오지 못했습니다.")); };
-        script.src = `${DRUG_API_URL}${DRUG_API_URL.includes("?") ? "&" : "?"}${params.toString()}`;
-        document.body.appendChild(script);
-      });
-      sharedTerms = shared.terms ?? [];
-    } catch { /* 공유 사전 조회가 실패해도 기본 검색은 계속 진행 */ }
-    const knownTerms: Array<{ term: string; mode: SearchMode }> = [
-      ...["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","타이레놀","부루펜","애드빌","탁센","게보린","펜잘","판콜","판피린"].map(term => ({term, mode: term === "이부프로펜" || term === "아세트아미노펜" || term === "아스피린" || term === "나프록센" || term === "덱시부프로펜" || term === "로라타딘" || term === "세티리진" || term === "펙소페나딘" || term === "파모티딘" || term === "오메프라졸" || term === "판토프라졸" || term === "암브록솔" || term === "아세틸시스테인" ? "ingredient" as SearchMode : "name" as SearchMode })),
-      ...["두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","구토","메스꺼움","어지러움","어지럼증","현기증","발진","가려움","알레르기","천식","비염","위염","위궤양","역류성식도염","류마티스 관절염","골관절염","고혈압","당뇨병","해열진통제","진통제","해열제","소염진통제","항히스타민제","기침약","진해거담제","거담제","소화제","제산제","위장약","멀미약"].map(term => ({term, mode:"symptom" as SearchMode})),
-      ...sharedTerms
-    ].filter((item, index, all) => all.findIndex(other => normalizeSearch(other.term) === normalizeSearch(item.term)) === index);
-    const detectMode = (value: string): SearchMode => {
-      const normalized = normalizeSearch(value);
-      const exact = knownTerms.find(item => normalizeSearch(item.term) === normalized);
-      if (exact) return exact.mode;
-      const symptomTerms = ["두통","편두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","구토","메스꺼움","어지러움","어지럼증","현기증","발진","가려움","알레르기","두드러기","관절통","치통","생리통","멀미","불면","피로","해열","감기","천식","비염","위염","위궤양","역류성식도염","류마티스관절염","골관절염","고혈압","당뇨병","해열진통제","진통제","해열제","소염진통제","항히스타민제","기침약","진해거담제","거담제","소화제","제산제","위장약","멀미약"];
-      if (symptomTerms.some(term => normalized === normalizeSearch(term) || normalized.includes(normalizeSearch(term)))) return "symptom";
-      const ingredientTerms = ["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","살리실산","레바미피드","돔페리돈"];
-      if (ingredientTerms.some(term => normalized === normalizeSearch(term) || normalized.includes(normalizeSearch(term)))) return "ingredient";
-      return "name";
-    };
+    const compact = normalizeCatalogTerm;
+    const compactTerm = compact(originalTerm);
     const aliases: Record<string, string> = {
-      "이브부루펜":"이부프로펜", "이브프로펜":"이부프로펜", "이부부루펜":"이부프로펜", "이부프로핀":"이부프로펜",
-      "타이레놀ㄹ":"타이레놀", "아스피린ㄴ":"아스피린", "두통증":"두통", "발열증상":"발열",
-      "소화불랴":"소화불량", "어지러움증":"어지러움", "어지럼증":"어지러움", "현기증":"어지러움",
-      "토함":"구토", "메스꺼움":"구역", "울렁거림":"구역", "오심":"구역",
+      "어지럼증":"어지러움", "어지럼":"어지러움", "현기증":"어지러움",
+      "메스꺼움":"구역", "울렁거림":"구역", "오심":"구역", "구역질":"구역",
+      "토함":"구토", "토했어요":"구토", "열":"발열", "열남":"발열",
       "기관지천식":"천식", "류마티양관절염":"류마티스 관절염", "류마티스성관절염":"류마티스 관절염",
-      "가래기침":"기침"
+      "코막힘":"비염", "재채기":"비염", "코가막힘":"비염",
+      "해열진통제":"해열", "해열제":"해열", "진통제":"통증", "소염진통제":"염증",
+      "항히스타민제":"알레르기", "알레르기약":"알레르기", "기침약":"기침",
+      "진해거담제":"기침", "거담제":"가래", "소화제":"소화불량", "제산제":"속쓰림",
+      "위장약":"소화불량", "멀미약":"멀미", "속이쓰림":"속쓰림", "배탈":"소화불량"
     };
-    const distance = (a: string, b: string) => {
-      const row = Array.from({length:b.length + 1}, (_,i) => i);
-      for (let i=1;i<=a.length;i++) {
-        let prev=row[0]; row[0]=i;
-        for (let j=1;j<=b.length;j++) {
-          const saved=row[j];
-          row[j]=Math.min(row[j]+1,row[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));
-          prev=saved;
-        }
-      }
-      return row[b.length];
-    };
-    const aliasTarget = aliases[compactTerm];
-    // 증상명은 한 글자 차이로 뜻이 완전히 달라질 수 있어 자동 유사도 보정을 하지 않습니다.
-    // 짧은 검색어(4글자 미만)도 오탐 방지를 위해 명시적 별칭 외에는 보정하지 않습니다.
-    const fuzzyCandidates = knownTerms.filter(item => {
-      const candidate=normalizeSearch(item.term);
-      return item.mode !== "symptom" && compactTerm.length >= 4 &&
-        candidate.length >= 4 && candidate !== compactTerm &&
-        Math.abs(candidate.length-compactTerm.length)<=1 && distance(compactTerm,candidate)<=1;
-    });
-    const fuzzyTarget = !aliasTarget && fuzzyCandidates.length===1 ? fuzzyCandidates[0] : undefined;
-    const corrected = aliasTarget || fuzzyTarget?.term;
+    const corrected = aliases[compactTerm];
     const term = corrected || originalTerm;
-    const lookupMode: SearchMode = aliasTarget
-      ? (knownTerms.find(item => item.term === aliasTarget)?.mode || detectMode(term))
-      : fuzzyTarget?.mode || detectMode(term);
-    setSearchCorrection(corrected && normalizeSearch(term)!==compactTerm ? `“${originalTerm}”을(를) “${term}”으로 보정해 ${lookupMode==="symptom"?"증상":"의약품"} 검색했어요.` : "");
-    setQuery(term); if (lookupMode !== searchMode) setSearchMode(lookupMode); setLoading(true); setError(""); setResult(null); setDrugResults([]); setIngredientProducts([]);
+    const symptomTerms = [
+      "두통","편두통","발열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기",
+      "소화불량","속쓰림","설사","변비","구역","구토","어지러움","발진","가려움","알레르기",
+      "두드러기","관절통","치통","생리통","멀미","불면","피로","해열","감기","천식","비염",
+      "위염","위궤양","역류성식도염","류마티스 관절염","골관절염","고혈압","당뇨병","통증","염증"
+    ];
+    const ingredientTerms = [
+      "이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘",
+      "세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔",
+      "아세틸시스테인","살리실산","레바미피드","돔페리돈"
+    ];
+    let lookupMode: SearchMode = symptomTerms.some(item => compact(term) === compact(item) || compact(term).includes(compact(item)))
+      ? "symptom"
+      : ingredientTerms.some(item => compact(term) === compact(item) || compact(term).includes(compact(item)))
+        ? "ingredient" : "name";
+    if (["타이레놀","부루펜","애드빌","탁센","게보린","펜잘","판콜","판피린"].some(item => compact(term) === compact(item))) lookupMode = "name";
+    const ingredientEnglish: Record<string, string> = {
+      "아세트아미노펜":"acetaminophen", "이부프로펜":"ibuprofen", "나프록센":"naproxen",
+      "아스피린":"aspirin", "덱시부프로펜":"dexibuprofen", "로라타딘":"loratadine",
+      "세티리진":"cetirizine", "펙소페나딘":"fexofenadine", "파모티딘":"famotidine",
+      "오메프라졸":"omeprazole", "판토프라졸":"pantoprazole", "암브록솔":"ambroxol",
+      "아세틸시스테인":"acetylcysteine", "돔페리돈":"domperidone"
+    };
+    const classTerms: Record<string, string> = {
+      "해열진통제":"해열", "해열제":"해열", "진통제":"통증", "소염진통제":"염증",
+      "항히스타민제":"알레르기", "알레르기약":"알레르기", "기침약":"기침",
+      "진해거담제":"기침", "거담제":"가래", "소화제":"소화불량", "제산제":"속쓰림",
+      "위장약":"소화불량", "멀미약":"멀미"
+    };
+    const searchTerm = classTerms[term] || term;
+    const queryTerm = lookupMode === "ingredient" ? (ingredientEnglish[term] || term) : searchTerm;
+    setSearchCorrection(corrected ? `“${originalTerm}”을(를) “${term}”으로 바꾸어 검색했어요.` : "");
+    setQuery(term);
+    if (lookupMode !== searchMode) setSearchMode(lookupMode);
+    setLoading(true); setError(""); setResult(null); setDrugResults([]); setIngredientProducts([]);
     try {
-      const requestSearch = (mode: string) => new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
-        const callbackName = `adrCallback_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-        const script = document.createElement("script");
-        const params = new URLSearchParams({ mode, q: term, callback: callbackName });
-        const cleanup = () => {
-          delete (window as any)[callbackName];
-          script.remove();
-        };
-        (window as any)[callbackName] = (payload: {items?: SearchResult[]; error?: string}) => {
-          cleanup();
-          resolve(payload);
-        };
-        script.onerror = () => { cleanup(); reject(new Error("Apps Script API에 연결하지 못했습니다. 배포 주소와 공개 설정을 확인해 주세요.")); };
-        script.src = `${DRUG_API_URL}${DRUG_API_URL.includes("?") ? "&" : "?"}${params.toString()}`;
-        document.body.appendChild(script);
+      const catalog = await getDrugCatalog();
+      const needle = compact(queryTerm);
+      const matches = catalog.filter(item => {
+        const name = compact(String(item.name || ""));
+        const ingredient = compact(String(item.ingredient || ""));
+        const efficacy = compact(String(item.efficacy || ""));
+        if (lookupMode === "symptom") return efficacy.includes(needle);
+        if (lookupMode === "ingredient") return ingredient.includes(needle) || ingredient.includes(compact(term));
+        return name.includes(needle) || ingredient.includes(needle);
       });
-      let data = await requestSearch("auto");
-      // 구버전 Apps Script가 auto 모드를 모를 때는 프론트에서 판별한 검색 방식으로 재시도
-      if (data.error?.includes("지원하지 않는 검색 방식")) {
-        data = await requestSearch(lookupMode);
-      }
-      if (data.error) throw new Error(data.error);
-      const matches: SearchResult[] = Array.isArray(data.items) ? (data.items as SearchResult[]) : [];
-      if (!matches.length) {
-        throw new Error(lookupMode === "symptom"
-          ? "해당 효능·효과 문구에서 검색 결과를 찾지 못했습니다. 다른 표현으로 검색해 보세요."
-          : "검색 결과가 없습니다. 제품명이나 성분명을 다시 확인해 주세요.");
-      }
-      setDrugResults(matches); setResult(null); setIngredientProducts([]); setActiveTab("overview");
-    } catch (e: any) {
-      setError(e instanceof Error ? e.message : "검색 결과를 불러오지 못했습니다.");
+      matches.sort((x, y) => {
+        const nx = compact(String(x.name || "")), ny = compact(String(y.name || ""));
+        const rx = nx === compact(term) ? 0 : nx.startsWith(compact(term)) ? 1 : 2;
+        const ry = ny === compact(term) ? 0 : ny.startsWith(compact(term)) ? 1 : 2;
+        return rx - ry || String(x.name || "").localeCompare(String(y.name || ""), "ko-KR");
+      });
+      const limited = matches.slice(0, 30);
+      if (!limited.length) throw new Error(lookupMode === "symptom"
+        ? "수집된 허가사항의 효능·효과 문구에서 일치하는 품목을 찾지 못했습니다. 다른 표현으로 검색해 보세요."
+        : "검색 결과가 없습니다. 제품명이나 성분명을 다시 확인해 주세요.");
+      setDrugResults(limited); setResult(null); setActiveTab("overview");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "의약품 데이터를 불러오지 못했습니다.");
     } finally { setLoading(false); }
   }
-
   async function searchAdverse(value = statQuery) {
     const term = value.trim();
     if (!term) return;
@@ -294,7 +258,7 @@ export default function Home() {
       </section>
 
       <section className="search-section unified-search">
-        <div className="search-heading"><div><span className="section-kicker">MEDICINE FINDER</span><h2>증상이나 의약품을 검색하세요</h2></div><span className="search-hint">검색할 때 식약처 API 실시간 조회</span></div>
+        <div className="search-heading"><div><span className="section-kicker">MEDICINE FINDER</span><h2>증상이나 의약품을 검색하세요</h2></div><span className="search-hint">정기 수집된 식약처 공식 데이터 검색</span></div>
         <div className="unified-search-intro"><span className="auto-search-badge"><Sparkles size={13}/> 자동 검색</span><span>의약품명 · 성분명 · 증상을 입력하면 검색 유형을 자동으로 판별합니다.</span></div>
         <form className="search-box" onSubmit={(e) => { e.preventDefault(); searchDrug(); }}>
           <Search size={21} />
