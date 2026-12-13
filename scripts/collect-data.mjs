@@ -159,10 +159,20 @@ async function collectDur() {
     { operation:"getEfcyDplctInfoList03", typeName:"효능군중복", group:"caution" },
     { operation:"getSeobangjeongPartitnAtentInfoList03", typeName:"분할주의", group:"caution" }
   ];
-  const all = [];
   const categoryResults = [];
   const pageSize = 500;
   const maxPages = 2000;
+  const currentDrugData = JSON.parse(await fs.readFile(path.join(dataDir, "drugs.json"), "utf8"));
+  const catalogCodes = new Set((currentDrugData.items || []).map(item => String(item.itemCode || "").trim()).filter(Boolean));
+  const durByCode = new Map();
+  let sourceRecordCount = 0;
+  function addDur(itemCode, group, detail) {
+    if (!itemCode || !catalogCodes.has(itemCode)) return;
+    if (!durByCode.has(itemCode)) durByCode.set(itemCode, { itemCode, interactions: [], cautions: [] });
+    const bucket = durByCode.get(itemCode)[group === "interaction" ? "interactions" : "cautions"];
+    const key = JSON.stringify(detail);
+    if (!bucket.some(item => JSON.stringify(item) === key)) bucket.push(detail);
+  }
   for (const operation of operations) {
     let pageCount = 0;
     let totalCount = Infinity;
@@ -178,9 +188,21 @@ async function collectDur() {
         if (Number.isFinite(total)) totalCount = total;
         const records = findItems(payload);
         if (!records.length) break;
-        all.push(...records.map(record => ({
-          ...record, _durType:operation.typeName, _durGroup:operation.group
-        })));
+        sourceRecordCount += records.length;
+        for (const record of records) {
+          const itemCode = pick(record, ["ITEM_SEQ", "itemSeq", "item_seq"]);
+          const itemName = pick(record, ["ITEM_NAME", "itemName", "item_name"]);
+          const otherCode = pick(record, ["MIXTURE_ITEM_SEQ", "mixtureItemSeq"]);
+          const otherName = pick(record, ["MIXTURE_ITEM_NAME", "mixtureItemName"]);
+          const ingredient = pick(record, ["INGR_KOR_NAME", "INGR_NAME", "ingrKorName", "ingrName", "MAIN_INGR", "mainIngr"]);
+          const reason = pick(record, ["PROHBT_CONTENT", "prohbtContent", "REMARK", "remark"]);
+          if (operation.group === "interaction") {
+            addDur(itemCode, "interaction", { otherItemCode:otherCode, otherItemName:otherName, ingredient, reason, type:operation.typeName });
+            addDur(otherCode, "interaction", { otherItemCode:itemCode, otherItemName:itemName, ingredient, reason, type:operation.typeName });
+          } else {
+            addDur(itemCode, "caution", { type:operation.typeName, ingredient, reason });
+          }
+        }
         pageCount += records.length;
         if (records.length < pageSize) break;
         await sleep(250);
@@ -196,17 +218,18 @@ async function collectDur() {
       console.warn(operation.typeName + " collection failed: " + message);
     }
   }
-  if (!all.length || categoryResults.some(item => !item.ok)) {
+  if (!sourceRecordCount || categoryResults.some(item => !item.ok)) {
     const failed = categoryResults.filter(item => !item.ok).map(item => item.type + ": " + item.count + "/" + (item.totalCount ?? "확인 불가")).join("; ");
     throw new Error("DUR 전체 수집이 완료되지 않아 기존 dur.json을 유지했습니다. " + (failed || "DUR API에서 한 건도 수집하지 못했습니다."));
   }
   await fs.writeFile(path.join(dataDir,"dur.json"),JSON.stringify({
     source:"식품의약품안전처 DUR",
     updatedAt:new Date().toISOString(),
-    count:all.length,
+    count:sourceRecordCount,
+    matchedItemCount:durByCode.size,
     categoryResults,
-    items:all
+    items:[...durByCode.values()]
   },null,2) + "\n");
-  console.log("Saved " + all.length + " DUR records across " + categoryResults.filter(item => item.ok).length + " categories");
+  console.log("Saved " + sourceRecordCount + " source DUR records, indexed to " + durByCode.size + " catalog medicines");
 }
 await collectDur();
