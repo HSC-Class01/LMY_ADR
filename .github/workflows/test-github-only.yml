@@ -37,3 +37,5 @@ jobs:
 # Validate expanded symptom alias coverage.
 
 # Re-run after detail-tab assertions were corrected.
+
+# Validate lazy-loaded DUR shards and compact catalog.
