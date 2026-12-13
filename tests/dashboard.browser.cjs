@@ -56,13 +56,27 @@ const server = http.createServer((request, response) => {
     await page.getByLabel('의약품 검색').fill('타이레놀');
     await page.locator('.search-box button.search-button').click();
     await page.locator('.drug-match').first().waitFor({ timeout: 20000 });
-    await page.locator('.drug-match').first().click();
+    const firstDrug = page.locator('.drug-match').first();
+    const selectedCode = await firstDrug.getAttribute('data-item-code');
+    assert.ok(selectedCode, 'selected medicine must expose its item code');
+    await page.route('**/data/dur/*.json', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [{
+        itemCode: selectedCode,
+        interactions: [{ otherItemCode: '999999999', otherItemName: '테스트 상대약', ingredient: '테스트 성분', reason: '테스트 병용 사유', type: '병용금기' }],
+        cautions: [{ type: '임부금기', ingredient: '테스트 성분', reason: '테스트 복용 주의 사유' }]
+      }] })
+    }));
+    await firstDrug.click();
     await page.locator('.results-panel .result-title h2').waitFor();
     assert.match(await page.locator('.results-panel .result-title h2').textContent(), /타이레놀/);
     await page.getByRole('button', { name: '상호작용', exact: true }).click();
     await page.getByText('식약처 DUR 병용금기', { exact: true }).waitFor();
+    await page.getByText('테스트 상대약', { exact: true }).waitFor();
     await page.getByRole('button', { name: '복용 주의', exact: true }).click();
     await page.getByText('식약처 DUR 복용 주의', { exact: true }).waitFor();
+    await page.getByText('테스트 복용 주의 사유', { exact: true }).waitFor();
     await page.getByRole('button', { name: '핵심 정보', exact: true }).click();
 
     await page.getByLabel('의약품 검색').fill('아세트아미노펜');
