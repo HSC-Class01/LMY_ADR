@@ -457,7 +457,7 @@ function makePlainSummary(item: SearchResult) {
     `• 어떻게 복용하나요? ${usage || "복용 방법 정보가 조회되지 않았습니다. 아래 공식 용법·용량을 확인하세요."}`,
     `• 무엇을 주의하나요? ${warnings || "주의사항 정보가 조회되지 않았습니다. 아래 공식 주의사항을 확인하세요."}`,
     "※ 핵심 문장을 간추린 참고 요약입니다. 정확한 복용 전에는 아래 허가사항 원문을 확인하세요."
-  ].join("\\n\\n");
+  ].join("\n\n");
 }
 
 function IngredientOverlap({ items, selected }: { items: SearchResult[]; selected: SearchResult }) {
