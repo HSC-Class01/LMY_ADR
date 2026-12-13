@@ -40,15 +40,41 @@ export default function Home() {
   async function searchDrug(value = query) {
     const originalTerm = value.trim();
     if (!originalTerm) return;
-    const compactTerm = originalTerm.toLocaleLowerCase("ko-KR").replace(/[\\s·.,()_-]/g, "");
-    const ingredientAliases: Record<string, string> = {
-      "이브부루펜": "이부프로펜", "이브프로펜": "이부프로펜", "이부부루펜": "이부프로펜",
-      "이부프로핀": "이부프로펜", "이부프로펜": "이부프로펜"
+    const normalizeSearch = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\\s·.,()_\\-]/g, "");
+    const compactTerm = normalizeSearch(originalTerm);
+    const knownTerms: Array<{ term: string; mode: SearchMode }> = [
+      ...["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","타이레놀","부루펜","애드빌","탁센","게보린","펜잘","판콜","판피린"].map(term => ({term, mode: term === "이부프로펜" || term === "아세트아미노펜" || term === "아스피린" || term === "나프록센" || term === "덱시부프로펜" || term === "로라타딘" || term === "세티리진" || term === "펙소페나딘" || term === "파모티딘" || term === "오메프라졸" || term === "판토프라졸" || term === "암브록솔" || term === "아세틸시스테인" ? "ingredient" as SearchMode : "name" as SearchMode })),
+      ...["두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","어지러움","발진","가려움","알레르기"].map(term => ({term, mode:"symptom" as SearchMode}))
+    ];
+    const aliases: Record<string, string> = {
+      "이브부루펜":"이부프로펜", "이브프로펜":"이부프로펜", "이부부루펜":"이부프로펜", "이부프로핀":"이부프로펜",
+      "타이레놀ㄹ":"타이레놀", "아스피린ㄴ":"아스피린", "두통증":"두통", "발열증상":"발열",
+      "소화불랴":"소화불량", "어지러움증":"어지러움", "가래기침":"기침"
     };
-    const correctedIngredient = ingredientAliases[compactTerm];
-    const term = correctedIngredient || originalTerm;
-    const lookupMode: SearchMode = correctedIngredient ? "ingredient" : searchMode;
-    setSearchCorrection(correctedIngredient && term !== originalTerm ? `“${originalTerm}”을(를) “${term}” 성분 검색으로 바꿔 검색했어요.` : "");
+    const distance = (a: string, b: string) => {
+      const row = Array.from({length:b.length + 1}, (_,i) => i);
+      for (let i=1;i<=a.length;i++) {
+        let prev=row[0]; row[0]=i;
+        for (let j=1;j<=b.length;j++) {
+          const saved=row[j];
+          row[j]=Math.min(row[j]+1,row[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));
+          prev=saved;
+        }
+      }
+      return row[b.length];
+    };
+    const aliasTarget = aliases[compactTerm];
+    const fuzzyCandidates = knownTerms.filter(item => {
+      const candidate=normalizeSearch(item.term);
+      return candidate !== compactTerm && Math.abs(candidate.length-compactTerm.length)<=1 && distance(compactTerm,candidate)<=1;
+    });
+    const fuzzyTarget = !aliasTarget && fuzzyCandidates.length===1 ? fuzzyCandidates[0] : undefined;
+    const corrected = aliasTarget || fuzzyTarget?.term;
+    const term = corrected || originalTerm;
+    const lookupMode: SearchMode = aliasTarget
+      ? (["이부프로펜"].includes(aliasTarget) ? "ingredient" : searchMode)
+      : fuzzyTarget?.mode || searchMode;
+    setSearchCorrection(corrected && normalizeSearch(term)!==compactTerm ? `“${originalTerm}”을(를) “${term}”으로 보정해 ${lookupMode==="symptom"?"증상":"의약품"} 검색했어요.` : "");
     if (!DRUG_API_URL) {
       setError("Google Apps Script API 주소가 아직 연결되지 않았습니다. 배포 후 주소를 등록해 주세요.");
       return;
