@@ -43,3 +43,5 @@ jobs:
 # Verify the DUR shard request and detail rendering using a test fixture.
 
 # Re-run after removing legacy DUR fields from the catalog builder.
+
+# Retry with substring matching for formatted DUR warning text.
