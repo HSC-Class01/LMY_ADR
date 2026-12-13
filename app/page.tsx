@@ -59,7 +59,7 @@ export default function Home() {
 
 
   async function loadIngredientMatches(item: SearchResult) {
-    const ingredient = String(item.ingredient || "").split(/[;,，；]/)[0].replace(/\\d+(?:\\.\\d+)?\\s*(mg|g|μg|mcg|㎎|㎍)?/gi, "").replace(/\\s+/g, " ").trim();
+    const ingredient = String(item.ingredient || "").split(/[;,，；]/)[0].replace(/\d+(?:\.\d+)?\s*(mg|g|μg|mcg|㎎|㎍)?/gi, "").replace(/\s+/g, " ").trim();
     if (!ingredient || !DRUG_API_URL) { setIngredientProducts([]); return; }
     try {
       const data = await new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
@@ -323,10 +323,10 @@ function makePlainSummary(item: SearchResult) {
 }
 
 function IngredientOverlap({ items, selected }: { items: SearchResult[]; selected: SearchResult }) {
-  const normalize = (value: string) => value.toLocaleLowerCase("ko-KR").replace(/[\s·,()]/g, "");
-  const ingredient = normalize(selected.ingredient || "");
+  const normalize = (value: string) => value.toLocaleLowerCase("ko-KR").replace(/\d+(?:\.\d+)?\s*(mg|g|μg|mcg|㎎|㎍)?/gi, "").replace(/[\s·,()]/g, "");
+  const ingredient = normalize(String(selected.ingredient || "").split(/[;,，；]/)[0]);
   if (!ingredient) return <p className="detail-meta">성분 정보가 없어 검색 결과 간 중복 성분을 비교할 수 없습니다.</p>;
-  const overlaps = items.filter(item => item !== selected && normalize(item.ingredient || "") === ingredient);
+  const overlaps = items.filter(item => item !== selected && normalize(String(item.ingredient || "").split(/[;,，；]/)[0]).includes(ingredient));
   return <div className="overlap-panel">
     <strong>검색 결과 내 동일 성분 품목</strong>
     {overlaps.length ? <ul>{overlaps.map(item => <li key={item.itemCode || item.name}>{item.name}</li>)}</ul> : <p>현재 검색 결과에서 동일 성분으로 확인된 다른 품목이 없습니다.</p>}
