@@ -1,0 +1,306 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import AnalysisDashboard from "./analysis-dashboard";
+
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
+import {
+  Activity, AlertTriangle, ArrowRight, BookOpen, CheckCircle2,
+  ChevronRight, CircleHelp, Clock3, Database, FileText, HeartPulse,
+  Pill, Search, ShieldAlert, Sparkles, X
+} from "lucide-react";
+
+type AdverseResult = { year: number; rank: number; name: string; originalName?: string; reports: number };
+
+type SearchResult = {
+  name?: string; ingredient?: string; company?: string; itemCode?: string;
+  efficacy?: string; usage?: string; warnings?: string; interactions?: string;
+  adverseEffects?: string; source?: string;
+};
+type SearchMode = "auto" | "symptom" | "name" | "ingredient";
+
+export default function SearchPage() {
+  const [query, setQuery] = useState("");
+  const [result, setResult] = useState<SearchResult | null>(null);
+  const [drugResults, setDrugResults] = useState<SearchResult[]>([]);
+  const [ingredientProducts, setIngredientProducts] = useState<SearchResult[]>([]);
+  const [searchMode, setSearchMode] = useState<SearchMode>("auto");
+  const [error, setError] = useState("");
+  const [searchCorrection, setSearchCorrection] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState("overview");
+  const [statQuery, setStatQuery] = useState("");
+  const [statType, setStatType] = useState<"symptom" | "class">("symptom");
+  const [statResults, setStatResults] = useState<AdverseResult[]>([]);
+  const [statNote, setStatNote] = useState("");
+  const [statError, setStatError] = useState("");
+  const [statLoading, setStatLoading] = useState(false);
+  const [statSearched, setStatSearched] = useState(false);
+  const DRUG_API_URL = process.env.NEXT_PUBLIC_DRUG_API_URL || "";
+  const relatedSearches: Record<string, string[]> = {
+    "이부프로펜": ["부루펜", "애드빌", "덱시부프로펜", "나프록센", "두통", "발열", "근육통"],
+    "아세트아미노펜": ["타이레놀", "두통", "발열", "해열진통제"],
+    "아스피린": ["두통", "해열진통제", "살리실산"],
+    "타이레놀": ["아세트아미노펜", "두통", "발열", "해열진통제"],
+    "부루펜": ["이부프로펜", "두통", "발열", "근육통"],
+    "덱시부프로펜": ["이부프로펜", "두통", "발열", "근육통"],
+    "나프록센": ["이부프로펜", "두통", "관절통", "근육통"],
+    "두통": ["편두통", "긴장성 두통", "발열", "이부프로펜", "아세트아미노펜"],
+    "편두통": ["두통", "구역", "빛 민감", "긴장성 두통"],
+    "발열": ["해열", "두통", "감기", "아세트아미노펜", "이부프로펜"],
+    "기침": ["가래", "인후통", "감기", "암브록솔", "아세틸시스테인"],
+    "가래": ["기침", "기관지염", "암브록솔", "아세틸시스테인"],
+    "인후통": ["기침", "감기", "발열"],
+    "소화불량": ["속쓰림", "복통", "더부룩함", "오메프라졸", "파모티딘"],
+    "콧물": ["코막힘", "재채기", "알레르기", "로라타딘", "세티리진"],
+    "가려움": ["발진", "두드러기", "알레르기", "세티리진", "로라타딘"]
+  };
+  const relatedTerms = relatedSearches[query.trim()] || relatedSearches[query.trim().toLocaleLowerCase("ko-KR")] || [];
+
+  useEffect(() => {
+    const initialQuery = new URLSearchParams(window.location.search).get("q");
+    if (initialQuery) { setQuery(initialQuery); searchDrug(initialQuery); }
+  }, []);
+
+
+  async function loadIngredientMatches(item: SearchResult) {
+    const ingredient = String(item.ingredient || "").split(/[;,，；]/)[0].replace(/\d+(?:\.\d+)?\s*(mg|g|μg|mcg|㎎|㎍)?/gi, "").replace(/\s+/g, " ").trim();
+    if (!ingredient || !DRUG_API_URL) { setIngredientProducts([]); return; }
+    try {
+      const data = await new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
+        const callbackName = `adrIngredient_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+        const script = document.createElement("script");
+        const params = new URLSearchParams({mode:"ingredient", q:ingredient, callback:callbackName});
+        const cleanup = () => { delete (window as any)[callbackName]; script.remove(); };
+        (window as any)[callbackName] = (payload: {items?:SearchResult[];error?:string}) => { cleanup(); resolve(payload); };
+        script.onerror = () => { cleanup(); reject(new Error("성분별 품목 정보를 불러오지 못했습니다.")); };
+        script.src = `${DRUG_API_URL}${DRUG_API_URL.includes("?") ? "&" : "?"}${params.toString()}`;
+        document.body.appendChild(script);
+      });
+      setIngredientProducts(Array.isArray(data.items) ? data.items : []);
+    } catch { setIngredientProducts([]); }
+  }
+
+  async function searchDrug(value = query) {
+    const originalTerm = value.trim();
+    if (!originalTerm) return;
+    const normalizeSearch = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\s·.,()_-]/g, "");
+    const compactTerm = normalizeSearch(originalTerm);
+    if (!DRUG_API_URL) {
+      setError("Google Apps Script API 주소가 아직 연결되지 않았습니다. 배포 후 주소를 등록해 주세요.");
+      return;
+    }
+    let sharedTerms: Array<{term:string; mode:SearchMode}> = [];
+    try {
+      const shared = await new Promise<{terms?:Array<{term:string;mode:SearchMode}>}>((resolve, reject) => {
+        const callbackName = `adrTerms_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+        const script = document.createElement("script");
+        const params = new URLSearchParams({mode:"terms", q:"dictionary", callback:callbackName});
+        const cleanup = () => { delete (window as any)[callbackName]; script.remove(); };
+        (window as any)[callbackName] = (payload: {terms?:Array<{term:string;mode:SearchMode}>}) => { cleanup(); resolve(payload); };
+        script.onerror = () => { cleanup(); reject(new Error("공용 검색 사전을 불러오지 못했습니다.")); };
+        script.src = `${DRUG_API_URL}${DRUG_API_URL.includes("?") ? "&" : "?"}${params.toString()}`;
+        document.body.appendChild(script);
+      });
+      sharedTerms = Array.isArray(shared.terms) ? shared.terms : [];
+    } catch { /* 공유 사전 조회가 실패해도 기본 검색은 계속 진행 */ }
+    const knownTerms: Array<{ term: string; mode: SearchMode }> = [
+      ...["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","타이레놀","부루펜","애드빌","탁센","게보린","펜잘","판콜","판피린"].map(term => ({term, mode: term === "이부프로펜" || term === "아세트아미노펜" || term === "아스피린" || term === "나프록센" || term === "덱시부프로펜" || term === "로라타딘" || term === "세티리진" || term === "펙소페나딘" || term === "파모티딘" || term === "오메프라졸" || term === "판토프라졸" || term === "암브록솔" || term === "아세틸시스테인" ? "ingredient" as SearchMode : "name" as SearchMode })),
+      ...["두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","어지러움","발진","가려움","알레르기"].map(term => ({term, mode:"symptom" as SearchMode})),
+      ...sharedTerms
+    ].filter((item, index, all) => all.findIndex(other => normalizeSearch(other.term) === normalizeSearch(item.term)) === index);
+    const detectMode = (value: string): SearchMode => {
+      const normalized = normalizeSearch(value);
+      const exact = knownTerms.find(item => normalizeSearch(item.term) === normalized);
+      if (exact) return exact.mode;
+      const symptomTerms = ["두통","편두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","어지러움","발진","가려움","알레르기","두드러기","관절통","치통","생리통","멀미","불면","피로","해열","감기"];
+      if (symptomTerms.some(term => normalized === normalizeSearch(term) || normalized.includes(normalizeSearch(term)))) return "symptom";
+      const ingredientTerms = ["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","살리실산","레바미피드","돔페리돈"];
+      if (ingredientTerms.some(term => normalized === normalizeSearch(term) || normalized.includes(normalizeSearch(term)))) return "ingredient";
+      return "name";
+    };
+    const aliases: Record<string, string> = {
+      "이브부루펜":"이부프로펜", "이브프로펜":"이부프로펜", "이부부루펜":"이부프로펜", "이부프로핀":"이부프로펜",
+      "타이레놀ㄹ":"타이레놀", "아스피린ㄴ":"아스피린", "두통증":"두통", "발열증상":"발열",
+      "소화불랴":"소화불량", "어지러움증":"어지러움", "가래기침":"기침"
+    };
+    const distance = (a: string, b: string) => {
+      const row = Array.from({length:b.length + 1}, (_,i) => i);
+      for (let i=1;i<=a.length;i++) {
+        let prev=row[0]; row[0]=i;
+        for (let j=1;j<=b.length;j++) {
+          const saved=row[j];
+          row[j]=Math.min(row[j]+1,row[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));
+          prev=saved;
+        }
+      }
+      return row[b.length];
+    };
+    const aliasTarget = aliases[compactTerm];
+    const fuzzyCandidates = knownTerms.filter(item => {
+      const candidate=normalizeSearch(item.term);
+      return candidate !== compactTerm && Math.abs(candidate.length-compactTerm.length)<=1 && distance(compactTerm,candidate)<=1;
+    });
+    const fuzzyTarget = !aliasTarget && fuzzyCandidates.length===1 ? fuzzyCandidates[0] : undefined;
+    const corrected = aliasTarget || fuzzyTarget?.term;
+    const term = corrected || originalTerm;
+    const lookupMode: SearchMode = aliasTarget
+      ? (knownTerms.find(item => item.term === aliasTarget)?.mode || detectMode(term))
+      : fuzzyTarget?.mode || detectMode(term);
+    setSearchCorrection(corrected && normalizeSearch(term)!==compactTerm ? `“${originalTerm}”을(를) “${term}”으로 보정해 ${lookupMode==="symptom"?"증상":"의약품"} 검색했어요.` : "");
+    setQuery(term); window.history.replaceState({}, "", `${BASE_PATH}/search/?q=${encodeURIComponent(term)}`); if (lookupMode !== searchMode) setSearchMode(lookupMode); setLoading(true); setError(""); setResult(null); setDrugResults([]); setIngredientProducts([]);
+    try {
+      const requestSearch = (mode: string) => new Promise<{items?: SearchResult[]; error?: string}>((resolve, reject) => {
+        const callbackName = `adrCallback_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+        const script = document.createElement("script");
+        const params = new URLSearchParams({ mode, q: term, callback: callbackName });
+        const cleanup = () => {
+          delete (window as any)[callbackName];
+          script.remove();
+        };
+        (window as any)[callbackName] = (payload: {items?: SearchResult[]; error?: string}) => {
+          cleanup();
+          resolve(payload);
+        };
+        script.onerror = () => { cleanup(); reject(new Error("Apps Script API에 연결하지 못했습니다. 배포 주소와 공개 설정을 확인해 주세요.")); };
+        script.src = `${DRUG_API_URL}${DRUG_API_URL.includes("?") ? "&" : "?"}${params.toString()}`;
+        document.body.appendChild(script);
+      });
+      let data = await requestSearch("auto");
+      // 구버전 Apps Script가 auto 모드를 모를 때는 프론트에서 판별한 검색 방식으로 재시도
+      if (data.error && data.error.includes("지원하지 않는 검색 방식")) {
+        data = await requestSearch(lookupMode);
+      }
+      if (data.error) throw new Error(data.error);
+      const matches: SearchResult[] = Array.isArray(data.items) ? data.items : [];
+      if (!matches.length) {
+        throw new Error(lookupMode === "symptom"
+          ? "해당 효능·효과 문구에서 검색 결과를 찾지 못했습니다. 다른 표현으로 검색해 보세요."
+          : "검색 결과가 없습니다. 제품명이나 성분명을 다시 확인해 주세요.");
+      }
+      setDrugResults(matches); setResult(matches[0]); loadIngredientMatches(matches[0]); setActiveTab("overview");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "검색 결과를 불러오지 못했습니다.");
+    } finally { setLoading(false); }
+  }
+
+  async function searchAdverse(value = statQuery) {
+    const term = value.trim();
+    if (!term) return;
+    setStatQuery(term); setStatSearched(true); setStatLoading(true); setStatError(""); setStatResults([]);
+    try {
+      const response = await fetch(`${BASE_PATH}/data/adr-search.json`);
+      if (!response.ok) throw new Error("이상사례 통계 파일을 불러오지 못했습니다.");
+      const data = await response.json();
+      const normalized = (text: string) => text.toLocaleLowerCase("ko-KR").replace(/[\s·.,()_-]/g, "");
+      const needle = normalized(term === "오심" ? "구역" : term);
+      const matches = (data.items || []).filter((item: AdverseResult & { type: string }) =>
+        item.type === statType && (normalized(item.name).includes(needle) || normalized(item.originalName || "").includes(needle))
+      );
+      setStatResults(matches);
+      setStatNote("이 수치는 이상사례 보고 건수이며 약물과 증상 사이의 인과관계가 확정된 부작용 건수 또는 발생률을 의미하지 않습니다. 현재 자료는 연도별 상위 10개 항목만 포함합니다.");
+    } catch (e) { setStatError(e instanceof Error ? e.message : "통계 검색에 실패했습니다."); }
+    finally { setStatLoading(false); }
+  }
+
+  const tabs = [
+    ["overview", "핵심 정보"],
+    ["adverse", "이상사례"],
+    ["interaction", "상호작용"],
+    ["caution", "복용 주의"],
+  ];
+
+  return (
+    <main className="page-shell">
+      <header className="topbar">
+        <a className="brand" href="#"><span className="brand-mark"><Activity size={19} /></span><span>ADR<span className="brand-light"> INSIGHT</span></span></a>
+        <div className="top-meta"><span className="live-dot" /> 공식 공공데이터 기반 의약품 안전정보</div>
+        <a className="source-link" href="https://nedrug.mfds.go.kr/bbs/2" target="_blank" rel="noreferrer">공식 출처 <ArrowRight size={14} /></a>
+      </header>
+
+      <section className="search-section unified-search">
+        <div className="search-heading"><div><span className="section-kicker">SEARCH RESULTS</span><h2>검색 결과를 확인하세요</h2></div><span className="search-hint">검색할 때 식약처 API 실시간 조회</span></div>
+        <div className="unified-search-intro"><span className="auto-search-badge"><Sparkles size={13}/> 자동 검색</span><span>의약품명 · 성분명 · 증상을 입력하면 검색 유형을 자동으로 판별합니다.</span></div>
+        <form className="search-box" onSubmit={(e) => { e.preventDefault(); searchDrug(); }}>
+          <Search size={21} />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="예: 타이레놀, 이부프로펜, 아세트아미노펜, 두통, 발열" aria-label="의약품 검색" />
+          {query && <button type="button" className="clear-btn" onClick={() => { setQuery(""); setResult(null); setDrugResults([]); setError(""); }} aria-label="검색어 지우기"><X size={17} /></button>}
+          <button className="search-button" disabled={loading || !query.trim()}>{loading ? "검색 중..." : "검색하기"} <ArrowRight size={17} /></button>
+        </form>
+        <div className="popular"><span>빠른 검색</span>{["두통", "발열", "타이레놀", "이부프로펜", "아세트아미노펜", "부루펜"].map((term) => <button key={term} onClick={() => { setQuery(term); searchDrug(term); }}>{term}</button>)}</div>
+        {searchCorrection && <p className="search-data-note" role="status">{searchCorrection}</p>}
+        {relatedTerms.length > 0 && <div className="popular related-searches"><span>연관 검색어</span>{relatedTerms.map((term) => <button key={term} type="button" onClick={() => { setQuery(term); const mode: SearchMode = ["두통","편두통","긴장성 두통","발열","해열","감기","근육통","기침","가래","인후통","소화불량","속쓰림","복통","콧물","코막힘","재채기","알레르기","가려움","발진","두드러기"].includes(term) ? "symptom" : ["이부프로펜","아세트아미노펜","덱시부프로펜","나프록센","살리실산","암브록솔","아세틸시스테인","오메프라졸","파모티딘","로라타딘","세티리진"].includes(term) ? "ingredient" : "name"; setSearchMode(mode); searchDrug(term); }}>{term}</button>)}</div>}
+        <p className="search-data-note">증상 검색은 식약처 허가 효능·효과 문구와 일치하는 품목을 찾습니다. 이상사례 보고 건수는 약효나 개인별 적합성을 의미하지 않습니다.</p>
+      </section>
+
+
+
+      {drugResults.length > 0 && <section className="drug-match-list">
+        <div className="stats-result-heading"><strong>“{query}” 검색 결과</strong><span>{drugResults.length}개 품목 · 최대 30개 표시</span></div>
+        {drugResults.map((item, index) => <button key={item.itemCode || item.name || index} className={result?.itemCode === item.itemCode ? "drug-match selected" : "drug-match"} onClick={() => { setResult(item); loadIngredientMatches(item); setActiveTab("overview"); }}>
+          <span className="drug-match-icon"><Pill size={18}/></span><span className="drug-match-copy"><strong>{item.name || "제품명 미상"}</strong><small>{item.ingredient || "성분 정보 미수록"}{item.company ? ` · ${item.company}` : ""}</small><small>{item.efficacy || "효능·효과 상세정보 미수록"}</small></span><ChevronRight size={17}/>
+        </button>)}
+      </section>}
+      {error && <section className="notice error-notice"><AlertTriangle size={19} /><div><strong>검색을 완료하지 못했습니다.</strong><p>{error}</p></div></section>}
+
+      {result && <section className="results-panel">
+        <div className="result-title"><div><span className="section-kicker">DRUG PROFILE</span><h2>{result.name || query}</h2><p>{result.ingredient || "성분 정보 미수록"} {result.company ? `· ${result.company}` : ""}</p></div><span className="verified"><CheckCircle2 size={15} /> 데이터 조회 결과</span></div>
+        <nav className="tabs">{tabs.map(([id, label]) => <button key={id} className={activeTab === id ? "active" : ""} onClick={() => setActiveTab(id)}>{label}</button>)}</nav>
+        <div className="result-content">
+          {activeTab === "overview" && <>
+            <InfoBlock icon={<Sparkles />} title="한눈에 이해하기" text={makePlainSummary(result)} />
+            <InfoBlock icon={<Pill />} title="효능·효과" text={result.efficacy || "공식 데이터에 효능·효과 정보가 수록되어 있지 않습니다."} />
+            <InfoBlock icon={<Clock3 />} title="용법·용량" text={result.usage || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
+            <p className="detail-meta">업체: {result.company || "정보 없음"} · 품목기준코드: {result.itemCode || "정보 없음"}</p>
+          </>}
+          {activeTab === "adverse" && <InfoBlock icon={<Activity />} title="이상사례·부작용 정보" text={result.adverseEffects || "이 품목의 상세 이상사례 정보가 현재 조회 결과에 포함되지 않았습니다. 연도별 전체 보고 통계와 이 제품의 이상사례는 구분해서 확인해야 합니다."} />}
+          {activeTab === "interaction" && <>
+            <InfoBlock icon={<ShieldAlert />} title="공식 정보에 기재된 상호작용" text={result.interactions || "현재 품목 정보에 상호작용 설명이 수록되어 있지 않습니다. 이는 병용금기·병용주의가 없다는 뜻이 아니며, DUR 확인이 별도로 필요합니다."} />
+            <IngredientOverlap items={ingredientProducts} selected={result} />
+          </>}
+          {activeTab === "caution" && <>
+            <InfoBlock icon={<BookOpen />} title="복용 주의사항" text={result.warnings || "공식 데이터에 주의사항 정보가 수록되어 있지 않습니다."} />
+            <InfoBlock icon={<Clock3 />} title="용법·용량" text={result.usage || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
+          </>}
+        </div>
+        <p className="source-foot">출처: {result.source || "식품의약품안전처 의약품안전나라 / 식의약 데이터 포털"}</p>
+      </section>}
+
+      <section className="trust-strip">
+        <div className="trust-heading"><Database size={18} /><strong>공식 공공데이터 기반</strong></div>
+        <a href="https://nedrug.mfds.go.kr/searchDrug" target="_blank" rel="noreferrer"><span>의약품안전나라</span><ArrowRight size={13} /></a>
+        <a href="https://data.mfds.go.kr/" target="_blank" rel="noreferrer"><span>식의약 데이터 포털</span><ArrowRight size={13} /></a>
+        <a href="https://www.data.go.kr" target="_blank" rel="noreferrer"><span>공공데이터포털</span><ArrowRight size={13} /></a>
+      </section>
+
+      <footer>
+        <div className="footer-main"><div className="brand footer-brand"><span className="brand-mark"><Activity size={17} /></span><span>ADR<span className="brand-light"> INSIGHT</span></span></div><p>연구자 이민용 · 공공데이터 기반 의약품 이상사례 분석 프로젝트</p></div>
+        <div className="disclaimer"><CircleHelp size={15} /><span>본 서비스는 연구·정보 탐색을 위한 참고 자료이며 진단, 처방 또는 복용 변경을 대신하지 않습니다. 실제 복용·병용 여부는 의사 또는 약사와 확인하세요.</span></div>
+      </footer>
+    </main>
+  );
+}
+
+function makePlainSummary(item: SearchResult) {
+  const compact = (value: string) => value.replace(/\s+/g, " ").trim();
+  const efficacy = item.efficacy ? compact(item.efficacy).slice(0, 180) : "효능·효과 설명이 조회되지 않았습니다.";
+  const usage = item.usage ? compact(item.usage).slice(0, 140) : "용법·용량은 공식 허가사항에서 확인해야 합니다.";
+  const warnings = item.warnings ? compact(item.warnings).slice(0, 140) : "주의사항 정보가 비어 있어 공식 허가사항 확인이 필요합니다.";
+  return `이 약의 효능·효과: ${efficacy}\n\n복용 방법: ${usage}\n\n주의할 점: ${warnings}`;
+}
+
+function IngredientOverlap({ items, selected }: { items: SearchResult[]; selected: SearchResult }) {
+  const normalize = (value: string) => value.toLocaleLowerCase("ko-KR").replace(/\d+(?:\.\d+)?\s*(mg|g|μg|mcg|㎎|㎍)?/gi, "").replace(/[\s·,()]/g, "");
+  const ingredient = normalize(String(selected.ingredient || "").split(/[;,，；]/)[0]);
+  if (!ingredient) return <p className="detail-meta">성분 정보가 없어 검색 결과 간 중복 성분을 비교할 수 없습니다.</p>;
+  const overlaps = items.filter(item => item !== selected && normalize(String(item.ingredient || "").split(/[;,，；]/)[0]).includes(ingredient));
+  return <div className="overlap-panel">
+    <strong>검색 결과 내 동일 성분 품목</strong>
+    {overlaps.length ? <ul>{overlaps.map(item => <li key={item.itemCode || item.name}>{item.name}</li>)}</ul> : <p>현재 검색 결과에서 동일 성분으로 확인된 다른 품목이 없습니다.</p>}
+    <small>검색 결과에 포함된 성분명만 비교한 참고 정보이며, 전체 의약품의 중복 여부를 보장하지 않습니다.</small>
+  </div>;
+}
+
+function InfoBlock({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
+  return <div className="info-block"><div className="info-icon">{icon}</div><div><h3>{title}</h3><p>{text}</p></div></div>;
+}
