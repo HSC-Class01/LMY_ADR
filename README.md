@@ -45,9 +45,8 @@
 - `DATA_GO_KR_API_KEY`, `DATA_GO_KR_API_KEY2`, `DATA_GO_KR_API_KEY3`: 공공데이터포털 API 인증키 후보
 - `MFDS_API_KEY`: DUR API 연결 시 사용하는 인증키
 
-선택적 GitHub Actions Variables (DUR API를 연결할 때 설정):
-- `MFDS_DUR_API_URL`
-- `MFDS_EYAK_API_URL`
+선택적 GitHub Actions Variables:
+- `MFDS_EYAK_API_URL`: e약은요 기본 요청 경로를 변경해야 할 때만 설정 (기본값이 있어 필수 아님)
 
 ### API 키 등록 방법
 1. GitHub 저장소의 **Settings**로 이동
@@ -96,7 +95,7 @@ NEXT_PUBLIC_BASE_PATH=/LMY_ADR npm run build
 - [x] 연간 추이·증상/효능군 순위·보고자 구성비 분석 대시보드
 - [x] 합계·순위 검증 및 표기 통일·결측 처리 계산 테스트
 - [ ] 주간 GitHub Actions 수집을 main에서 실행해 새 데이터 갱신 확인
-- [ ] DUR 품목정보 API의 정확한 엔드포인트/응답 구조 확정 및 수집 연동
+- [x] DUR 8개 유형의 정기 수집 코드 추가 (실제 API 응답·품목 연결 검증은 대기)
 - [ ] 수집된 정적 카탈로그의 최신성·누락률 정기 점검
 - [ ] 실제 공개 Pages에서 의약품명·성분명·증상 검색 사용자 테스트
 
