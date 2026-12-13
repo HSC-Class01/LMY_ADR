@@ -175,10 +175,10 @@ export default function Home() {
   }
 
   const tabs = [
-    ["overview", "기본 정보"],
+    ["overview", "핵심 정보"],
     ["adverse", "이상사례"],
-    ["interaction", "병용 주의"],
-    ["caution", "복용 주의사항"],
+    ["interaction", "상호작용"],
+    ["caution", "복용 주의"],
   ];
 
   return (
@@ -261,10 +261,21 @@ export default function Home() {
         <div className="result-title"><div><span className="section-kicker">DRUG PROFILE</span><h2>{result.name || query}</h2><p>{result.ingredient || "성분 정보 미수록"} {result.company ? `· ${result.company}` : ""}</p></div><span className="verified"><CheckCircle2 size={15} /> 데이터 조회 결과</span></div>
         <nav className="tabs">{tabs.map(([id, label]) => <button key={id} className={activeTab === id ? "active" : ""} onClick={() => setActiveTab(id)}>{label}</button>)}</nav>
         <div className="result-content">
-          {activeTab === "overview" && <><InfoBlock icon={<Pill />} title="의약품 기본 정보" text={result.efficacy || "현재 데이터에 효능·효과 정보가 수록되어 있지 않습니다."} /><p className="detail-meta">업체: {result.company || "정보 없음"} · 품목기준코드: {result.itemCode || "정보 없음"}</p></>}
-          {activeTab === "adverse" && <InfoBlock icon={<Activity />} title="이상사례 정보" text={result.adverseEffects || "품목별 이상사례 원자료가 없어 이 제품의 증상이나 발생률을 산출할 수 없습니다. 위의 집계 통계는 제품별 결과가 아닙니다."} />}
-          {activeTab === "interaction" && <InfoBlock icon={<ShieldAlert />} title="병용금기 및 병용주의" text={result.interactions || "현재 검색 기능에 연결된 DUR 정보가 없어 병용 안전성을 판단할 수 없습니다."} />}
-          {activeTab === "caution" && <InfoBlock icon={<BookOpen />} title="복용 주의사항" text={result.warnings || result.usage || "현재 데이터에 복용법·주의사항이 수록되어 있지 않습니다. 공식 허가사항을 확인하세요."} />}
+          {activeTab === "overview" && <>
+            <InfoBlock icon={<Sparkles />} title="한눈에 이해하기" text={makePlainSummary(result)} />
+            <InfoBlock icon={<Pill />} title="효능·효과" text={result.efficacy || "공식 데이터에 효능·효과 정보가 수록되어 있지 않습니다."} />
+            <InfoBlock icon={<Clock3 />} title="용법·용량" text={result.usage || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
+            <p className="detail-meta">업체: {result.company || "정보 없음"} · 품목기준코드: {result.itemCode || "정보 없음"}</p>
+          </>}
+          {activeTab === "adverse" && <InfoBlock icon={<Activity />} title="이상사례·부작용 정보" text={result.adverseEffects || "이 품목의 상세 이상사례 정보가 현재 조회 결과에 포함되지 않았습니다. 연도별 전체 보고 통계와 이 제품의 이상사례는 구분해서 확인해야 합니다."} />}
+          {activeTab === "interaction" && <>
+            <InfoBlock icon={<ShieldAlert />} title="공식 정보에 기재된 상호작용" text={result.interactions || "현재 품목 정보에 상호작용 설명이 수록되어 있지 않습니다. 이는 병용금기·병용주의가 없다는 뜻이 아니며, DUR 확인이 별도로 필요합니다."} />
+            <IngredientOverlap items={drugResults} selected={result} />
+          </>}
+          {activeTab === "caution" && <>
+            <InfoBlock icon={<BookOpen />} title="복용 주의사항" text={result.warnings || "공식 데이터에 주의사항 정보가 수록되어 있지 않습니다."} />
+            <InfoBlock icon={<Clock3 />} title="용법·용량" text={result.usage || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
+          </>}
         </div>
         <p className="source-foot">출처: {result.source || "식품의약품안전처 의약품안전나라 / 식의약 데이터 포털"}</p>
       </section>}
@@ -282,6 +293,26 @@ export default function Home() {
       </footer>
     </main>
   );
+}
+
+function makePlainSummary(item: SearchResult) {
+  const compact = (value: string) => value.replace(/\\s+/g, " ").trim();
+  const efficacy = item.efficacy ? compact(item.efficacy).slice(0, 180) : "효능·효과 설명이 조회되지 않았습니다.";
+  const usage = item.usage ? compact(item.usage).slice(0, 140) : "용법·용량은 공식 허가사항에서 확인해야 합니다.";
+  const warnings = item.warnings ? compact(item.warnings).slice(0, 140) : "주의사항 정보가 비어 있어 공식 허가사항 확인이 필요합니다.";
+  return `이 약의 효능·효과: ${efficacy}\\n\\n복용 방법: ${usage}\\n\\n주의할 점: ${warnings}`;
+}
+
+function IngredientOverlap({ items, selected }: { items: SearchResult[]; selected: SearchResult }) {
+  const normalize = (value: string) => value.toLocaleLowerCase("ko-KR").replace(/[\\s·,()]/g, "");
+  const ingredient = normalize(selected.ingredient || "");
+  if (!ingredient) return <p className="detail-meta">성분 정보가 없어 검색 결과 간 중복 성분을 비교할 수 없습니다.</p>;
+  const overlaps = items.filter(item => item !== selected && normalize(item.ingredient || "") === ingredient);
+  return <div className="overlap-panel">
+    <strong>검색 결과 내 동일 성분 품목</strong>
+    {overlaps.length ? <ul>{overlaps.map(item => <li key={item.itemCode || item.name}>{item.name}</li>)}</ul> : <p>현재 검색 결과에서 동일 성분으로 확인된 다른 품목이 없습니다.</p>}
+    <small>검색 결과에 포함된 성분명만 비교한 참고 정보이며, 전체 의약품의 중복 여부를 보장하지 않습니다.</small>
+  </div>;
 }
 
 function InfoBlock({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
