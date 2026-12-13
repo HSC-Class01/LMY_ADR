@@ -9,17 +9,17 @@ const keys = [...new Set([
 ].map(value => (value || "").trim()).filter(Boolean))];
 if (!keys.length) throw new Error("GitHub Actions에 API key secrets가 설정되어 있지 않습니다.");
 
-const base = "https://data.mfds.go.kr/openapi/DURPrdlstInfoService/";
+const base = "https://apis.data.go.kr/1471000/DURPrdlstInfoService03/";
 const operations = [
-  ["getUsjntTabooInfoList", "병용금기"],
-  ["getSpcifyAgrdeTabooInfoList", "특정연령대금기"],
-  ["getPwnmTabooInfoList", "임부금기"],
-  ["getCpctyAtentInfoList", "용량주의"],
-  ["getMdctnPdAtentInfoList", "투여기간주의"],
-  ["getOdsnAtentInfoList", "노인주의"],
-  ["getEfcyDplctInfoList", "효능군중복주의"],
-  ["getSeobangjeongPartitnAtentInfoList", "분할주의"],
-  ["getDurPrdlstInfoList", "DUR품목정보"]
+  ["getUsjntTabooInfoList03", "병용금기"],
+  ["getSpcifyAgrdeTabooInfoList03", "특정연령대금기"],
+  ["getPwnmTabooInfoList03", "임부금기"],
+  ["getCpctyAtentInfoList03", "용량주의"],
+  ["getMdctnPdAtentInfoList03", "투여기간주의"],
+  ["getOdsnAtentInfoList03", "노인주의"],
+  ["getEfcyDplctInfoList03", "효능군중복주의"],
+  ["getSeobangjeongPartitnAtentInfoList03", "분할주의"],
+  ["getDurPrdlstInfoList03", "DUR품목정보"]
 ];
 function itemsOf(payload) {
   const body = payload?.body ?? payload?.response?.body ?? payload;
