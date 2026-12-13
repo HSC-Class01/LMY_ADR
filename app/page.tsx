@@ -14,7 +14,7 @@ type AdverseResult = { year: number; rank: number; name: string; originalName?: 
 
 type SearchResult = {
   name?: string; ingredient?: string; company?: string; itemCode?: string;
-  efficacy?: string; usage?: string; warnings?: string; interactions?: string;
+  efficacy?: string; usage?: string; warnings?: string; precautions?: string; interactions?: string;
   adverseEffects?: string; source?: string;
 };
 type SearchMode = "auto" | "symptom" | "name" | "ingredient";
@@ -259,18 +259,23 @@ export default function Home() {
         <div className="result-content">
           {activeTab === "overview" && <>
             <InfoBlock icon={<Sparkles />} title="한눈에 이해하기" text={makePlainSummary(result)} />
-            <InfoBlock icon={<Pill />} title="효능·효과" text={standardizeMedicalTerms(result.efficacy) || "공식 데이터에 효능·효과 정보가 수록되어 있지 않습니다."} />
-            <InfoBlock icon={<Clock3 />} title="용법·용량" text={standardizeMedicalTerms(result.usage) || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
+            <InfoBlock icon={<Pill />} title="효능·효과" text={cleanOfficialText(standardizeMedicalTerms(result.efficacy)) || "공식 데이터에 효능·효과 정보가 수록되어 있지 않습니다."} />
+            <InfoBlock icon={<Clock3 />} title="용법·용량" text={cleanOfficialText(standardizeMedicalTerms(result.usage)) || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
             <p className="detail-meta">업체: {result.company || "정보 없음"} · 품목기준코드: {result.itemCode || "정보 없음"}</p>
           </>}
-          {activeTab === "adverse" && <InfoBlock icon={<Activity />} title="이상사례·부작용 정보" text={standardizeMedicalTerms(result.adverseEffects) || "이 품목의 상세 이상사례 정보가 현재 조회 결과에 포함되지 않았습니다. 연도별 전체 보고 통계와 이 제품의 이상사례는 구분해서 확인해야 합니다."} />}
+          {activeTab === "adverse" && <>
+            <InfoBlock icon={<Activity />} title="허가사항에 기재된 부작용" text={cleanOfficialText(standardizeMedicalTerms(result.adverseEffects)) || "이 품목의 부작용 상세 정보가 현재 조회 결과에 포함되지 않았습니다. 정보가 없다는 뜻이 부작용이 없다는 의미는 아닙니다."} />
+            <p className="safety-note">아래 내용은 공식 허가정보에 기재된 내용입니다. 실제 증상과 개인별 위험도는 다를 수 있으며, 이상 증상이 나타나면 복용을 계속할지 임의로 판단하지 말고 의사 또는 약사와 상담하세요.</p>
+          </>}
           {activeTab === "interaction" && <>
-            <InfoBlock icon={<ShieldAlert />} title="공식 정보에 기재된 상호작용" text={standardizeMedicalTerms(result.interactions) || "현재 품목 정보에 상호작용 설명이 수록되어 있지 않습니다. 이는 병용금기·병용주의가 없다는 뜻이 아니며, DUR 확인이 별도로 필요합니다."} />
+            <InfoBlock icon={<ShieldAlert />} title="공식 정보에 기재된 상호작용" text={cleanOfficialText(standardizeMedicalTerms(result.interactions)) || "현재 품목 정보에 상호작용 설명이 수록되어 있지 않습니다. 이는 병용금기·병용주의가 없다는 뜻이 아니며, DUR 확인이 별도로 필요합니다."} />
             <IngredientOverlap items={ingredientProducts} selected={result} />
           </>}
           {activeTab === "caution" && <>
-            <InfoBlock icon={<BookOpen />} title="복용 주의사항" text={standardizeMedicalTerms(result.warnings) || "공식 데이터에 주의사항 정보가 수록되어 있지 않습니다."} />
-            <InfoBlock icon={<Clock3 />} title="용법·용량" text={standardizeMedicalTerms(result.usage) || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
+            <InfoBlock icon={<ShieldAlert />} title="복용 전 확인할 경고" text={cleanOfficialText(standardizeMedicalTerms(result.warnings)) || "별도의 경고 문구가 현재 조회 결과에 포함되어 있지 않습니다. 경고가 없다는 뜻은 아니므로 아래 사용상 주의사항과 공식 허가정보도 확인하세요."} />
+            <InfoBlock icon={<BookOpen />} title="사용상의 주의사항" text={cleanOfficialText(standardizeMedicalTerms(result.precautions)) || "사용상의 주의사항 상세 정보가 현재 조회 결과에 포함되어 있지 않습니다. 정보 미수록은 주의사항이 없다는 의미가 아닙니다."} />
+            <InfoBlock icon={<Clock3 />} title="용법·용량" text={cleanOfficialText(standardizeMedicalTerms(result.usage)) || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
+            <p className="safety-note">복용 대상, 기저질환, 임신·수유 여부, 다른 약 복용 여부에 따라 주의사항이 달라질 수 있습니다. 개인별 복용 가능 여부는 의사 또는 약사에게 확인하세요.</p>
           </>}
         </div>
         <p className="source-foot">출처: {result.source || "식품의약품안전처 의약품안전나라 / 식의약 데이터 포털"}</p>
@@ -345,11 +350,29 @@ function standardizeMedicalTerms(value?: string) {
     .replace(/류마티스성\\s*관절염/g, "류마티스 관절염");
 }
 
+function cleanOfficialText(value?: string) {
+  if (!value) return "";
+  return value
+    .replace(/<br\\s*\\/?\\s*>/gi, "\\n")
+    .replace(/<\\/(p|div|li|tr|h[1-6])\\s*>/gi, "\\n")
+    .replace(/<li[^>]*>/gi, "• ")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/[ \\t]+\\n/g, "\\n")
+    .replace(/\\n{3,}/g, "\\n\\n")
+    .trim();
+}
+
 function makePlainSummary(item: SearchResult) {
   const compact = (value: string) => value.replace(/\s+/g, " ").trim();
   const efficacy = item.efficacy ? compact(standardizeMedicalTerms(item.efficacy)).slice(0, 180) : "효능·효과 설명이 조회되지 않았습니다.";
   const usage = item.usage ? compact(standardizeMedicalTerms(item.usage)).slice(0, 140) : "용법·용량은 공식 허가사항에서 확인해야 합니다.";
-  const warnings = item.warnings ? compact(standardizeMedicalTerms(item.warnings)).slice(0, 140) : "주의사항 정보가 비어 있어 공식 허가사항 확인이 필요합니다.";
+  const warnings = item.warnings || item.precautions ? compact(standardizeMedicalTerms([item.warnings,item.precautions].filter(Boolean).join(" "))).slice(0, 140) : "주의사항 정보가 비어 있어 공식 허가사항 확인이 필요합니다.";
   return `이 약의 효능·효과: ${efficacy}\n\n복용 방법: ${usage}\n\n주의할 점: ${warnings}`;
 }
 
