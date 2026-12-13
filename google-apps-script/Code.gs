@@ -136,6 +136,9 @@ function doGet(e) {
       precautions:[get(o,["atpnQesitm","ATPN_QESITM","atpn_qesitm"]),get(o,["NB_DOC_DATA","nb_doc_data"])].filter(Boolean).join("\n"),
       interactions:get(o,["intrcQesitm","INTRC_QESITM","intrc_qesitm","INTRC_DOC_DATA","intrc_doc_data"]),
       adverseEffects:get(o,["seQesitm","SE_QESITM","se_qesitm","SE_DOC_DATA","se_doc_data"]),
+      storage:get(o,["depositMethodQesitm","DEPOSIT_METHOD_QESITM","deposit_method_qesitm","STORAGE_METHOD","storage_method"]),
+      openDate:get(o,["openDe","OPEN_DE","open_de"]),
+      updateDate:get(o,["updateDe","UPDATE_DE","update_de"]),
       source:mode === "ingredient" ? "식품의약품안전처 의약품 제품 허가정보" : "식품의약품안전처 의약품개요정보(e약은요)"
     })).filter(x => x.name);
     const filtered = requiredIngredient
