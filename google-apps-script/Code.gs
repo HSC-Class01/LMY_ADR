@@ -98,9 +98,24 @@ function doGet(e) {
     // 한글 검색어를 그대로 보내면 정상 응답이어도 검색 건수가 0건이 될 수 있습니다.
     if (mode === "ingredient") {
       const ingredientEnglishNames = {
-        "아세트아미노펜": "Acetaminophen"
+        "아세트아미노펜": "Acetaminophen",
+        "이부프로펜": "Ibuprofen",
+        "나프록센": "Naproxen",
+        "아스피린": "Aspirin",
+        "덱시부프로펜": "Dexibuprofen",
+        "로라타딘": "Loratadine",
+        "세티리진": "Cetirizine",
+        "펙소페나딘": "Fexofenadine",
+        "파모티딘": "Famotidine",
+        "오메프라졸": "Omeprazole",
+        "판토프라졸": "Pantoprazole",
+        "암브록솔": "Ambroxol",
+        "아세틸시스테인": "Acetylcysteine",
+        "돔페리돈": "Domperidone"
       };
-      apiQuery = ingredientEnglishNames[apiQuery] || apiQuery;
+      const compactIngredient = value => String(value || "").toLocaleLowerCase("ko-KR").replace(/[\\s·.,()_-]/g, "");
+      const englishEntry = Object.entries(ingredientEnglishNames).find(([k]) => compactIngredient(k) === compactIngredient(apiQuery));
+      apiQuery = englishEntry ? englishEntry[1] : apiQuery;
     }
 
     const props = PropertiesService.getScriptProperties();
