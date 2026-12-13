@@ -1,9 +1,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 const dataDir = path.join(process.cwd(), "public", "data");
-const [drugData, easyData] = await Promise.all([
+const [drugData, easyData, durData] = await Promise.all([
   fs.readFile(path.join(dataDir, "drugs.json"), "utf8").then(JSON.parse),
-  fs.readFile(path.join(dataDir, "eyak.json"), "utf8").then(JSON.parse).catch(() => ({ items: [] }))
+  fs.readFile(path.join(dataDir, "eyak.json"), "utf8").then(JSON.parse).catch(() => ({ items: [] })),
+  fs.readFile(path.join(dataDir, "dur.json"), "utf8").then(JSON.parse).catch(() => ({ items: [] }))
 ]);
 const pick = (record, keys) => {
   for (const key of keys) {
@@ -30,6 +31,20 @@ for (const record of Array.isArray(easyData.items) ? easyData.items : []) {
     updateDate: pick(record, ["updateDe", "UPDATE_DE", "update_de"])
   });
 }
+const durByCode = new Map();
+for (const record of Array.isArray(durData.items) ? durData.items : []) {
+  const itemCode = pick(record, ["ITEM_SEQ", "itemSeq", "item_seq", "item_seq_no"]);
+  if (!itemCode) continue;
+  const group = record._durGroup || (record._durType === "병용금기" ? "interaction" : "caution");
+  const typeName = record._durType || "";
+  const otherDrug = pick(record, ["MIXTURE_ITEM_NAME", "mixtureItemName", "MIXTURE_INGR_KOR_NAME", "mixtureIngrKorName"]);
+  const ingredient = pick(record, ["INGR_KOR_NAME", "ingrKorName", "MAIN_INGR", "mainIngr"]);
+  const reason = pick(record, ["PROHBT_CONTENT", "prohbtContent", "REMARK", "remark"]);
+  const title = group === "interaction" ? (otherDrug ? "병용금기 상대 품목: " + otherDrug : "병용금기") : typeName;
+  const summary = [title, ingredient ? "대상 성분: " + ingredient : "", reason ? "내용: " + reason : ""].filter(Boolean).join("\\n");
+  if (!durByCode.has(itemCode)) durByCode.set(itemCode, { interaction: [], caution: [] });
+  durByCode.get(itemCode)[group === "interaction" ? "interaction" : "caution"].push(summary);
+}
 const sourceItems = Array.isArray(drugData.items) ? drugData.items : [];
 const items = sourceItems.map(record => {
   const itemCode = pick(record, ["itemCode", "itemSeq", "ITEM_SEQ", "item_seq"]);
@@ -48,6 +63,8 @@ const items = sourceItems.map(record => {
     storage: String(record.storage || "").trim() || detail.storage || "",
     openDate: String(record.openDate || "").trim() || detail.openDate || "",
     updateDate: String(record.updateDate || "").trim() || detail.updateDate || "",
+    durInteractions: (durByCode.get(itemCode)?.interaction || []).join("\\n\\n"),
+    durCautions: (durByCode.get(itemCode)?.caution || []).join("\\n\\n"),
     source: record.source || "식품의약품안전처 의약품 허가정보"
   };
   return Object.fromEntries(Object.entries(item).filter(([, value]) => value !== ""));
