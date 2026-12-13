@@ -41,3 +41,5 @@ jobs:
 # Validate lazy-loaded DUR shards and compact catalog.
 
 # Verify the DUR shard request and detail rendering using a test fixture.
+
+# Re-run after removing legacy DUR fields from the catalog builder.
