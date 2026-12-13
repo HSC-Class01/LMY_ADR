@@ -99,7 +99,7 @@ export default function Home() {
         script.src = `${DRUG_API_URL}${DRUG_API_URL.includes("?") ? "&" : "?"}${params.toString()}`;
         document.body.appendChild(script);
       });
-      sharedTerms = Array.isArray(shared.terms) ? shared.terms : [];
+      sharedTerms = shared.terms ?? [];
     } catch { /* 공유 사전 조회가 실패해도 기본 검색은 계속 진행 */ }
     const knownTerms: Array<{ term: string; mode: SearchMode }> = [
       ...["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","타이레놀","부루펜","애드빌","탁센","게보린","펜잘","판콜","판피린"].map(term => ({term, mode: term === "이부프로펜" || term === "아세트아미노펜" || term === "아스피린" || term === "나프록센" || term === "덱시부프로펜" || term === "로라타딘" || term === "세티리진" || term === "펙소페나딘" || term === "파모티딘" || term === "오메프라졸" || term === "판토프라졸" || term === "암브록솔" || term === "아세틸시스테인" ? "ingredient" as SearchMode : "name" as SearchMode })),
