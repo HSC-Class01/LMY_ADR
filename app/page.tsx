@@ -254,31 +254,31 @@ export default function Home() {
 
       <div id="search-results">
       {result && <section className="results-panel">
-        <div className="result-title"><div><span className="section-kicker">DRUG PROFILE</span><h2>{result.name || query}</h2><p>{result.ingredient || "성분 정보 미수록"} {result.company ? `· ${result.company}` : ""}</p></div><span className="verified"><CheckCircle2 size={15} /> 데이터 조회 결과</span></div>
+        <div className="result-title"><div><span className="section-kicker">DRUG PROFILE</span><h2>{result.name || query}</h2><p>{standardizeMedicalTerms(result.ingredient) || "성분 정보 미수록"} {result.company ? `· ${result.company}` : ""}</p></div><span className="verified"><CheckCircle2 size={15} /> 데이터 조회 결과</span></div>
         <nav className="tabs">{tabs.map(([id, label]) => <button key={id} className={activeTab === id ? "active" : ""} onClick={() => setActiveTab(id)}>{label}</button>)}</nav>
         <div className="result-content">
           {activeTab === "overview" && <>
             <InfoBlock icon={<Sparkles />} title="한눈에 이해하기" text={makePlainSummary(result)} />
-            <InfoBlock icon={<Pill />} title="효능·효과" text={result.efficacy || "공식 데이터에 효능·효과 정보가 수록되어 있지 않습니다."} />
-            <InfoBlock icon={<Clock3 />} title="용법·용량" text={result.usage || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
+            <InfoBlock icon={<Pill />} title="효능·효과" text={standardizeMedicalTerms(result.efficacy) || "공식 데이터에 효능·효과 정보가 수록되어 있지 않습니다."} />
+            <InfoBlock icon={<Clock3 />} title="용법·용량" text={standardizeMedicalTerms(result.usage) || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
             <p className="detail-meta">업체: {result.company || "정보 없음"} · 품목기준코드: {result.itemCode || "정보 없음"}</p>
           </>}
-          {activeTab === "adverse" && <InfoBlock icon={<Activity />} title="이상사례·부작용 정보" text={result.adverseEffects || "이 품목의 상세 이상사례 정보가 현재 조회 결과에 포함되지 않았습니다. 연도별 전체 보고 통계와 이 제품의 이상사례는 구분해서 확인해야 합니다."} />}
+          {activeTab === "adverse" && <InfoBlock icon={<Activity />} title="이상사례·부작용 정보" text={standardizeMedicalTerms(result.adverseEffects) || "이 품목의 상세 이상사례 정보가 현재 조회 결과에 포함되지 않았습니다. 연도별 전체 보고 통계와 이 제품의 이상사례는 구분해서 확인해야 합니다."} />}
           {activeTab === "interaction" && <>
-            <InfoBlock icon={<ShieldAlert />} title="공식 정보에 기재된 상호작용" text={result.interactions || "현재 품목 정보에 상호작용 설명이 수록되어 있지 않습니다. 이는 병용금기·병용주의가 없다는 뜻이 아니며, DUR 확인이 별도로 필요합니다."} />
+            <InfoBlock icon={<ShieldAlert />} title="공식 정보에 기재된 상호작용" text={standardizeMedicalTerms(result.interactions) || "현재 품목 정보에 상호작용 설명이 수록되어 있지 않습니다. 이는 병용금기·병용주의가 없다는 뜻이 아니며, DUR 확인이 별도로 필요합니다."} />
             <IngredientOverlap items={ingredientProducts} selected={result} />
           </>}
           {activeTab === "caution" && <>
-            <InfoBlock icon={<BookOpen />} title="복용 주의사항" text={result.warnings || "공식 데이터에 주의사항 정보가 수록되어 있지 않습니다."} />
-            <InfoBlock icon={<Clock3 />} title="용법·용량" text={result.usage || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
+            <InfoBlock icon={<BookOpen />} title="복용 주의사항" text={standardizeMedicalTerms(result.warnings) || "공식 데이터에 주의사항 정보가 수록되어 있지 않습니다."} />
+            <InfoBlock icon={<Clock3 />} title="용법·용량" text={standardizeMedicalTerms(result.usage) || "공식 데이터에 용법·용량 정보가 수록되어 있지 않습니다."} />
           </>}
         </div>
         <p className="source-foot">출처: {result.source || "식품의약품안전처 의약품안전나라 / 식의약 데이터 포털"}</p>
       </section>}
       {drugResults.length > 0 && <section className="drug-match-list">
-        <div className="stats-result-heading"><strong>“{query}” 검색 결과</strong><span>{drugResults.length}개 품목 · 최대 30개 표시</span></div>
+        <div className="stats-result-heading"><strong>“{standardizeMedicalTerms(query)}” 검색 결과</strong><span>{drugResults.length}개 품목 · 최대 30개 표시</span></div>
         {drugResults.map((item, index) => <button key={item.itemCode || item.name || index} className={result?.itemCode === item.itemCode ? "drug-match selected" : "drug-match"} onClick={() => { setResult(item); loadIngredientMatches(item); setActiveTab("overview"); }}>
-          <span className="drug-match-icon"><Pill size={18}/></span><span className="drug-match-copy"><strong>{item.name || "제품명 미상"}</strong><small>{item.ingredient || "성분 정보 미수록"}{item.company ? ` · ${item.company}` : ""}</small><small>{item.efficacy || "효능·효과 상세정보 미수록"}</small></span><ChevronRight size={17}/>
+          <span className="drug-match-icon"><Pill size={18}/></span><span className="drug-match-copy"><strong>{item.name || "제품명 미상"}</strong><small>{standardizeMedicalTerms(item.ingredient) || "성분 정보 미수록"}{item.company ? ` · ${item.company}` : ""}</small><small>{standardizeMedicalTerms(item.efficacy) || "효능·효과 상세정보 미수록"}</small></span><ChevronRight size={17}/>
         </button>)}
       </section>}
       {error && <section className="notice error-notice"><AlertTriangle size={19} /><div><strong>검색을 완료하지 못했습니다.</strong><p>{error}</p></div></section>}
@@ -308,7 +308,7 @@ export default function Home() {
         {statSearched && statResults.length > 0 && <div className="stats-results">
           <div className="stats-result-heading"><strong>“{statQuery}” 검색 결과</strong><span>{statResults.length}건 · 데이터 기준일 2025.12.31</span></div>
           <div className="stats-table-wrap"><table className="stats-table"><thead><tr><th>연도</th><th>항목</th><th>순위</th><th>보고 건수</th></tr></thead><tbody>
-            {statResults.map((item, index) => <tr key={`${item.year}-${item.name}-${index}`}><td>{item.year}</td><td>{item.originalName || item.name}</td><td>{item.rank}위</td><td>{item.reports.toLocaleString("ko-KR")}건</td></tr>)}
+            {statResults.map((item, index) => <tr key={`${item.year}-${item.name}-${index}`}><td>{item.year}</td><td>{standardizeMedicalTerms(item.originalName || item.name)}</td><td>{item.rank}위</td><td>{item.reports.toLocaleString("ko-KR")}건</td></tr>)}
           </tbody></table></div>
           <p className="stats-note">{statNote}</p>
         </div>}
@@ -337,11 +337,19 @@ export default function Home() {
   );
 }
 
+// 화면에 표시하는 의학 용어만 표준 명칭으로 통일합니다. API 원문과 제품명은 변경하지 않습니다.
+function standardizeMedicalTerms(value?: string) {
+  if (!value) return "";
+  return value
+    .replace(/류마티양\\s*관절염/g, "류마티스 관절염")
+    .replace(/류마티스성\\s*관절염/g, "류마티스 관절염");
+}
+
 function makePlainSummary(item: SearchResult) {
   const compact = (value: string) => value.replace(/\s+/g, " ").trim();
-  const efficacy = item.efficacy ? compact(item.efficacy).slice(0, 180) : "효능·효과 설명이 조회되지 않았습니다.";
-  const usage = item.usage ? compact(item.usage).slice(0, 140) : "용법·용량은 공식 허가사항에서 확인해야 합니다.";
-  const warnings = item.warnings ? compact(item.warnings).slice(0, 140) : "주의사항 정보가 비어 있어 공식 허가사항 확인이 필요합니다.";
+  const efficacy = item.efficacy ? compact(standardizeMedicalTerms(item.efficacy)).slice(0, 180) : "효능·효과 설명이 조회되지 않았습니다.";
+  const usage = item.usage ? compact(standardizeMedicalTerms(item.usage)).slice(0, 140) : "용법·용량은 공식 허가사항에서 확인해야 합니다.";
+  const warnings = item.warnings ? compact(standardizeMedicalTerms(item.warnings)).slice(0, 140) : "주의사항 정보가 비어 있어 공식 허가사항 확인이 필요합니다.";
   return `이 약의 효능·효과: ${efficacy}\n\n복용 방법: ${usage}\n\n주의할 점: ${warnings}`;
 }
 
