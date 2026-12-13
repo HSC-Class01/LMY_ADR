@@ -348,7 +348,7 @@ export default function Home() {
       </section>}
       {drugResults.length > 0 && <section className="drug-match-list">
         <div className="stats-result-heading"><strong>“{standardizeMedicalTerms(query)}” 검색 결과</strong><span>{drugResults.length}개 품목 · 최대 30개 표시</span></div>
-        {drugResults.map((item, index) => <button key={item.itemCode || item.name || index} className={result?.itemCode === item.itemCode ? "drug-match selected" : "drug-match"} onClick={() => { void selectDrug(item); }}>
+        {drugResults.map((item, index) => <button key={item.itemCode || item.name || index} data-item-code={item.itemCode || ""} className={result?.itemCode === item.itemCode ? "drug-match selected" : "drug-match"} onClick={() => { void selectDrug(item); }}>
           <span className="drug-match-icon"><Pill size={18}/></span><span className="drug-match-copy"><strong>{item.name || "제품명 미상"}</strong><small>{standardizeMedicalTerms(item.ingredient) || "성분 정보 미수록"}{item.company ? ` · ${item.company}` : ""}</small><small>{standardizeMedicalTerms(item.efficacy) || "효능·효과 상세정보 미수록"}</small></span><ChevronRight size={17}/>
         </button>)}
       </section>}
