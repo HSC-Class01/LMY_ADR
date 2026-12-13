@@ -1,0 +1,27 @@
+name: Verify GitHub-only medicine search migration
+on:
+  push:
+    branches:
+      - migration/github-only-test-2026-12-14
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run analysis tests
+        run: npm test
+      - name: Run TypeScript validation and catalog generation
+        run: npm run lint
+      - name: Build static website
+        env:
+          NEXT_PUBLIC_BASE_PATH: /LMY_ADR
+        run: npm run build
