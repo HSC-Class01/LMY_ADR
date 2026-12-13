@@ -148,16 +148,16 @@ async function collectEasyDrugInfo() {
 }
 await collectEasyDrugInfo();
 async function collectDur() {
-  const base = "https://data.mfds.go.kr/openapi/DURPrdlstInfoService/";
+  const base = "https://apis.data.go.kr/1471000/DURPrdlstInfoService03/";
   const operations = [
-    { operation:"getUsjntTabooInfoList", typeName:"병용금기", group:"interaction" },
-    { operation:"getSpcifyAgrdeTabooInfoList", typeName:"특정연령대금기", group:"caution" },
-    { operation:"getPwnmTabooInfoList", typeName:"임부금기", group:"caution" },
-    { operation:"getCpctyAtentInfoList", typeName:"용량주의", group:"caution" },
-    { operation:"getMdctnPdAtentInfoList", typeName:"투여기간주의", group:"caution" },
-    { operation:"getOdsnAtentInfoList", typeName:"노인주의", group:"caution" },
-    { operation:"getEfcyDplctInfoList", typeName:"효능군중복", group:"caution" },
-    { operation:"getSeobangjeongPartitnAtentInfoList", typeName:"분할주의", group:"caution" }
+    { operation:"getUsjntTabooInfoList03", typeName:"병용금기", group:"interaction" },
+    { operation:"getSpcifyAgrdeTabooInfoList03", typeName:"특정연령대금기", group:"caution" },
+    { operation:"getPwnmTabooInfoList03", typeName:"임부금기", group:"caution" },
+    { operation:"getCpctyAtentInfoList03", typeName:"용량주의", group:"caution" },
+    { operation:"getMdctnPdAtentInfoList03", typeName:"투여기간주의", group:"caution" },
+    { operation:"getOdsnAtentInfoList03", typeName:"노인주의", group:"caution" },
+    { operation:"getEfcyDplctInfoList03", typeName:"효능군중복", group:"caution" },
+    { operation:"getSeobangjeongPartitnAtentInfoList03", typeName:"분할주의", group:"caution" }
   ];
   const all = [];
   const categoryResults = [];
