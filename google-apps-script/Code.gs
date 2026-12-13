@@ -1,12 +1,62 @@
 const EASY_API = "https://apis.data.go.kr/1471000/DrbEasyDrugInfoService/getDrbEasyDrugList";
 const PRODUCT_API = "https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnInq08";
+const SHARED_TERM_PREFIX = "ADR_SHARED_TERM_";
+const SHARED_TERM_LIMIT = 1200;
+
+function jsonOutput(result, callback) {
+  const json = JSON.stringify(result);
+  if (callback && /^[A-Za-z_$][0-9A-Za-z_$.]*$/.test(callback)) {
+    return ContentService.createTextOutput(callback + "(" + json + ");").setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+}
+
+function getSharedTerms() {
+  const props = PropertiesService.getScriptProperties().getProperties();
+  return Object.keys(props)
+    .filter(key => key.indexOf(SHARED_TERM_PREFIX) === 0)
+    .map(key => {
+      try { return JSON.parse(props[key]); } catch (err) { return null; }
+    })
+    .filter(item => item && item.term && ["name", "ingredient"].includes(item.mode))
+    .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")))
+    .slice(0, SHARED_TERM_LIMIT)
+    .map(item => ({term:item.term, mode:item.mode}));
+}
+
+function saveOfficialTerms(items) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const now = new Date().toISOString();
+    const additions = {};
+    (items || []).forEach(item => {
+      [["name", item.name], ["ingredient", item.ingredient]].forEach(([mode, value]) => {
+        const term = String(value || "").trim().replace(/\\s+/g, " ").slice(0, 100);
+        if (!term || term.length < 2 || /[<>\\[\\]{}]/.test(term)) return;
+        const key = SHARED_TERM_PREFIX + mode + "_" + Utilities.base64EncodeWebSafe(term.toLocaleLowerCase("ko-KR")).replace(/=+$/g, "");
+        additions[key] = JSON.stringify({term:term, mode:mode, updatedAt:now});
+      });
+    });
+    const existing = props.getProperties();
+    const keys = Object.keys(existing).filter(key => key.indexOf(SHARED_TERM_PREFIX) === 0);
+    const newKeys = Object.keys(additions).filter(key => !existing[key]);
+    const room = Math.max(0, SHARED_TERM_LIMIT - keys.length);
+    Object.keys(additions).forEach(key => {
+      if (existing[key] || newKeys.indexOf(key) >= 0 && newKeys.indexOf(key) < room) props.setProperty(key, additions[key]);
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
 
 function doGet(e) {
-  const q = String(e.parameter.q || "").trim().slice(0, 80);
-  const mode = String(e.parameter.mode || "symptom");
-  const callback = String(e.parameter.callback || "");
-  let result;
+  const q = String((e && e.parameter && e.parameter.q) || "").trim().slice(0, 80);
+  const mode = String((e && e.parameter && e.parameter.mode) || "symptom");
+  const callback = String((e && e.parameter && e.parameter.callback) || "");
   try {
+    if (mode === "terms") return jsonOutput({count:getSharedTerms().length, terms:getSharedTerms()}, callback);
     if (!q) throw new Error("검색어를 입력해 주세요.");
     if (!["symptom", "name", "ingredient"].includes(mode)) throw new Error("지원하지 않는 검색 방식입니다.");
     const props = PropertiesService.getScriptProperties();
@@ -23,8 +73,9 @@ function doGet(e) {
     let payload, lastError;
     for (const key of keys) {
       try {
-        const query = Object.keys({...params, serviceKey:key})
-          .map(k => encodeURIComponent(k) + "=" + encodeURIComponent(({...params, serviceKey:key})[k])).join("&");
+        const requestParams = {...params, serviceKey:key};
+        const query = Object.keys(requestParams)
+          .map(k => encodeURIComponent(k) + "=" + encodeURIComponent(requestParams[k])).join("&");
         const response = UrlFetchApp.fetch(endpoint + "?" + query, { muteHttpExceptions:true });
         if (response.getResponseCode() < 200 || response.getResponseCode() >= 300) throw new Error("공공 API HTTP " + response.getResponseCode());
         payload = JSON.parse(response.getContentText());
@@ -50,19 +101,15 @@ function doGet(e) {
       itemCode:get(o,["itemSeq","ITEM_SEQ","item_seq","품목기준코드"]),
       efficacy:get(o,["efcyQesitm","EFCY_QESITM","efcy_qesitm","EE_DOC_DATA","ee_doc_data","효능효과"]),
       usage:get(o,["useMethodQesitm","USE_METHOD_QESITM","use_method_qesitm"]),
-      warnings:[get(o,["atpnWarnQesitm","ATPN_WARN_QESITM","atpn_warn_qesitm"]),get(o,["atpnQesitm","ATPN_QESITM","atpn_qesitm"])].filter(Boolean).join("\n"),
+      warnings:[get(o,["atpnWarnQesitm","ATPN_WARN_QESITM","atpn_warn_qesitm"]),get(o,["atpnQesitm","ATPN_QESITM","atpn_qesitm"])].filter(Boolean).join("\\n"),
       interactions:get(o,["intrcQesitm","INTRC_QESITM","intrc_qesitm"]),
       adverseEffects:get(o,["seQesitm","SE_QESITM","se_qesitm"]),
       source:mode === "ingredient" ? "식품의약품안전처 의약품 제품 허가정보" : "식품의약품안전처 의약품개요정보(e약은요)"
     })).filter(x => x.name);
     const unique = Object.values(items.reduce((acc,x) => { acc[x.itemCode || x.name] = x; return acc; }, {})).slice(0,30);
-    result = {query:q, mode:mode, count:unique.length, items:unique};
+    saveOfficialTerms(unique);
+    return jsonOutput({query:q, mode:mode, count:unique.length, items:unique}, callback);
   } catch (err) {
-    result = {error: String(err && err.message || err)};
+    return jsonOutput({error:String(err && err.message || err)}, callback);
   }
-  const json = JSON.stringify(result);
-  if (callback && /^[A-Za-z_$][0-9A-Za-z_$.]*$/.test(callback)) {
-    return ContentService.createTextOutput(callback + "(" + json + ");").setMimeType(ContentService.MimeType.JAVASCRIPT);
-  }
-  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
 }
