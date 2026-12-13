@@ -150,6 +150,24 @@ function doGet(e) {
     const body = payload.body || (payload.response && payload.response.body) || payload;
     let raw = body.items && (body.items.item || body.items) || body.item || [];
     if (!Array.isArray(raw)) raw = raw ? [raw] : [];
+
+    // e약은요에 해당 품목이 없으면 의약품 제품 허가 상세정보에서 허가 문서 필드를 보완합니다.
+    if (mode === "detail" && raw.length === 0) {
+      const detailEndpoint = "https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnDtlInq08";
+      for (const key of keys) {
+        try {
+          const detailParams = { pageNo:"1", numOfRows:"10", type:"json", item_seq:q, serviceKey:key };
+          const detailQuery = Object.keys(detailParams).map(k => encodeURIComponent(k) + "=" + encodeURIComponent(detailParams[k])).join("&");
+          const detailResponse = UrlFetchApp.fetch(detailEndpoint + "?" + detailQuery, { muteHttpExceptions:true });
+          if (detailResponse.getResponseCode() < 200 || detailResponse.getResponseCode() >= 300) continue;
+          const detailPayload = JSON.parse(detailResponse.getContentText());
+          const detailBody = detailPayload.body || (detailPayload.response && detailPayload.response.body) || detailPayload;
+          let detailRaw = detailBody.items && (detailBody.items.item || detailBody.items) || detailBody.item || [];
+          if (!Array.isArray(detailRaw)) detailRaw = detailRaw ? [detailRaw] : [];
+          if (detailRaw.length) { raw = detailRaw; break; }
+        } catch (detailError) { /* 다음 인증키로 재시도 */ }
+      }
+    }
     const get = (o, names) => {
       for (const n of names) if (o[n] !== undefined && o[n] !== null && String(o[n]).trim()) return String(o[n]).trim();
       return "";
