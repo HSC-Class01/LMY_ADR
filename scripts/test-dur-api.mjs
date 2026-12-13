@@ -50,6 +50,16 @@ async function call(url) {
   }
   throw new Error(last);
 }
+const catalogRaw = await fs.readFile(path.join("public", "data", "drugs.json"), "utf8");
+const catalog = JSON.parse(catalogRaw);
+const catalogCodes = new Set((catalog.items || []).map(item => String(item.itemCode || "").trim()).filter(Boolean));
+const value = (record, names) => {
+  for (const name of names) {
+    const found = record?.[name];
+    if (found !== undefined && found !== null && String(found).trim()) return String(found).trim();
+  }
+  return "";
+};
 const results = [];
 for (const [operation, label] of operations) {
   const url = new URL(operation, base);
@@ -62,7 +72,20 @@ for (const [operation, label] of operations) {
       operation, label, ok: true,
       totalCount: Number(body?.totalCount ?? body?.total_count ?? records.length),
       sampleCount: records.length,
-      sampleFields: records[0] ? Object.keys(records[0]) : []
+      sampleFields: records[0] ? Object.keys(records[0]) : [],
+      matchedCatalogCount: records.filter(record => catalogCodes.has(value(record, ["ITEM_SEQ", "itemSeq", "item_seq"]))).length,
+      sampleRecords: records.slice(0, 5).map(record => {
+        const itemSeq = value(record, ["ITEM_SEQ", "itemSeq", "item_seq"]);
+        return {
+          itemSeq,
+          itemName: value(record, ["ITEM_NAME", "itemName", "item_name"]),
+          mixtureItemSeq: value(record, ["MIXTURE_ITEM_SEQ", "mixtureItemSeq"]),
+          mixtureItemName: value(record, ["MIXTURE_ITEM_NAME", "mixtureItemName"]),
+          ingredient: value(record, ["INGR_KOR_NAME", "INGR_NAME", "ingrKorName", "ingrName"]),
+          reason: value(record, ["PROHBT_CONTENT", "REMARK", "prohbtContent", "remark"]).slice(0, 240),
+          matchesCatalog: Boolean(itemSeq && catalogCodes.has(itemSeq))
+        };
+      })
     });
     console.log(label + ": OK (" + records.length + " sample records)");
   } catch (error) {
