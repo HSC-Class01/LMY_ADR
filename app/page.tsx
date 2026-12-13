@@ -422,11 +422,42 @@ function cleanOfficialText(value?: string) {
 }
 
 function makePlainSummary(item: SearchResult) {
-  const compact = (value: string) => value.replace(/\s+/g, " ").trim();
-  const efficacy = item.efficacy ? compact(standardizeMedicalTerms(item.efficacy)) : "효능·효과 설명이 조회되지 않았습니다.";
-  const usage = item.usage ? compact(standardizeMedicalTerms(item.usage)) : "용법·용량은 공식 허가사항에서 확인해야 합니다.";
-  const warnings = item.warnings || item.precautions ? compact(standardizeMedicalTerms([item.warnings,item.precautions].filter(Boolean).join(" "))) : "주의사항 정보가 비어 있어 공식 허가사항 확인이 필요합니다.";
-  return `이 약의 효능·효과: ${efficacy}\n\n복용 방법: ${usage}\n\n주의할 점: ${warnings}`;
+  // 원문을 그대로 반복하지 않고, 핵심 문장만 골라 보여주는 간단한 발췌형 요약
+  const summarize = (value?: string, limit = 2, priority?: RegExp) => {
+    if (!value?.trim()) return "";
+    const normalized = standardizeMedicalTerms(value)
+      .replace(/\s+/g, " ")
+      .replace(/\s*([,;；])\s*/g, "$1 ")
+      .trim();
+    const sentences = normalized
+      .split(/(?<=[.!?。！？])\s+|(?=\d+\s*[.)])/)
+      .map((part) => part.trim())
+      .filter((part) => part.length > 8);
+    const ranked = priority
+      ? [...sentences].sort((a, b) => Number(priority.test(b)) - Number(priority.test(a)))
+      : sentences;
+    const selected = ranked.slice(0, limit).map((part) => {
+      if (part.length <= 105) return part;
+      const clause = part.split(/[,;；]/).map((v) => v.trim()).find((v) => v.length >= 18 && v.length <= 105);
+      return clause || part.slice(0, 102).trimEnd() + "…";
+    });
+    return selected.join(" ");
+  };
+
+  const efficacy = summarize(item.efficacy, 2);
+  const usage = summarize(item.usage, 1, /1일|1회|회\s*복용|식전|식후|투여|용량/);
+  const warnings = summarize(
+    [item.warnings, item.precautions].filter(Boolean).join(" "),
+    2,
+    /금기|주의|피하|중단|의사|약사|임부|임신|수유|소아|음주|간장애|신장애|알레르기/
+  );
+
+  return [
+    `• 어떤 약인가요? ${efficacy || "효능·효과 정보가 조회되지 않았습니다. 아래 공식 효능·효과를 확인하세요."}`,
+    `• 어떻게 복용하나요? ${usage || "복용 방법 정보가 조회되지 않았습니다. 아래 공식 용법·용량을 확인하세요."}`,
+    `• 무엇을 주의하나요? ${warnings || "주의사항 정보가 조회되지 않았습니다. 아래 공식 주의사항을 확인하세요."}`,
+    "※ 핵심 문장을 간추린 참고 요약입니다. 정확한 복용 전에는 아래 허가사항 원문을 확인하세요."
+  ].join("\\n\\n");
 }
 
 function IngredientOverlap({ items, selected }: { items: SearchResult[]; selected: SearchResult }) {
