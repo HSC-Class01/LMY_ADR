@@ -93,6 +93,16 @@ function doGet(e) {
       }
     }
     if (!["symptom", "name", "ingredient"].includes(mode)) throw new Error("지원하지 않는 검색 방식입니다.");
+
+    // 의약품 제품 허가정보 API의 item_ingr_name은 영문 주성분명으로 조회해야 합니다.
+    // 한글 검색어를 그대로 보내면 정상 응답이어도 검색 건수가 0건이 될 수 있습니다.
+    if (mode === "ingredient") {
+      const ingredientEnglishNames = {
+        "아세트아미노펜": "Acetaminophen"
+      };
+      apiQuery = ingredientEnglishNames[apiQuery] || apiQuery;
+    }
+
     const props = PropertiesService.getScriptProperties();
     const keys = ["MFDS_API_KEY", "DATA_GO_KR_API_KEY", "DATA_GO_KR_API_KEY2", "DATA_GO_KR_API_KEY3"]
       .map(k => props.getProperty(k)).filter(Boolean);
