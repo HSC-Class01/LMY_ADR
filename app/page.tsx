@@ -85,6 +85,16 @@ export default function Home() {
       ...["두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","어지러움","발진","가려움","알레르기"].map(term => ({term, mode:"symptom" as SearchMode})),
       ...sharedTerms
     ].filter((item, index, all) => all.findIndex(other => normalizeSearch(other.term) === normalizeSearch(item.term)) === index);
+    const detectMode = (value: string): SearchMode => {
+      const normalized = normalizeSearch(value);
+      const exact = knownTerms.find(item => normalizeSearch(item.term) === normalized);
+      if (exact) return exact.mode;
+      const symptomTerms = ["두통","편두통","발열","열","복통","근육통","인후통","기침","가래","콧물","코막힘","재채기","소화불량","속쓰림","설사","변비","구역","오심","어지러움","발진","가려움","알레르기","두드러기","관절통","치통","생리통","멀미","불면","피로","해열","감기"];
+      if (symptomTerms.some(term => normalized === normalizeSearch(term) || normalized.includes(normalizeSearch(term)))) return "symptom";
+      const ingredientTerms = ["이부프로펜","아세트아미노펜","아스피린","나프록센","덱시부프로펜","로라타딘","세티리진","펙소페나딘","파모티딘","오메프라졸","판토프라졸","암브록솔","아세틸시스테인","살리실산","레바미피드","돔페리돈"];
+      if (ingredientTerms.some(term => normalized === normalizeSearch(term) || normalized.includes(normalizeSearch(term)))) return "ingredient";
+      return "name";
+    };
     const aliases: Record<string, string> = {
       "이브부루펜":"이부프로펜", "이브프로펜":"이부프로펜", "이부부루펜":"이부프로펜", "이부프로핀":"이부프로펜",
       "타이레놀ㄹ":"타이레놀", "아스피린ㄴ":"아스피린", "두통증":"두통", "발열증상":"발열",
@@ -111,8 +121,8 @@ export default function Home() {
     const corrected = aliasTarget || fuzzyTarget?.term;
     const term = corrected || originalTerm;
     const lookupMode: SearchMode = aliasTarget
-      ? (knownTerms.find(item => item.term === aliasTarget)?.mode || searchMode)
-      : fuzzyTarget?.mode || searchMode;
+      ? (knownTerms.find(item => item.term === aliasTarget)?.mode || detectMode(term))
+      : fuzzyTarget?.mode || detectMode(term);
     setSearchCorrection(corrected && normalizeSearch(term)!==compactTerm ? `“${originalTerm}”을(를) “${term}”으로 보정해 ${lookupMode==="symptom"?"증상":"의약품"} 검색했어요.` : "");
     setQuery(term); if (lookupMode !== searchMode) setSearchMode(lookupMode); setLoading(true); setError(""); setResult(null); setDrugResults([]);
     try {
