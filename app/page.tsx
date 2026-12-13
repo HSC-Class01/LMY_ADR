@@ -249,14 +249,6 @@ export default function Home() {
       </section>
 
       <div id="search-results">
-      {drugResults.length > 0 && <section className="drug-match-list">
-        <div className="stats-result-heading"><strong>“{query}” 검색 결과</strong><span>{drugResults.length}개 품목 · 최대 30개 표시</span></div>
-        {drugResults.map((item, index) => <button key={item.itemCode || item.name || index} className={result?.itemCode === item.itemCode ? "drug-match selected" : "drug-match"} onClick={() => { setResult(item); loadIngredientMatches(item); setActiveTab("overview"); }}>
-          <span className="drug-match-icon"><Pill size={18}/></span><span className="drug-match-copy"><strong>{item.name || "제품명 미상"}</strong><small>{item.ingredient || "성분 정보 미수록"}{item.company ? ` · ${item.company}` : ""}</small><small>{item.efficacy || "효능·효과 상세정보 미수록"}</small></span><ChevronRight size={17}/>
-        </button>)}
-      </section>}
-      {error && <section className="notice error-notice"><AlertTriangle size={19} /><div><strong>검색을 완료하지 못했습니다.</strong><p>{error}</p></div></section>}
-
       {result && <section className="results-panel">
         <div className="result-title"><div><span className="section-kicker">DRUG PROFILE</span><h2>{result.name || query}</h2><p>{result.ingredient || "성분 정보 미수록"} {result.company ? `· ${result.company}` : ""}</p></div><span className="verified"><CheckCircle2 size={15} /> 데이터 조회 결과</span></div>
         <nav className="tabs">{tabs.map(([id, label]) => <button key={id} className={activeTab === id ? "active" : ""} onClick={() => setActiveTab(id)}>{label}</button>)}</nav>
@@ -279,6 +271,15 @@ export default function Home() {
         </div>
         <p className="source-foot">출처: {result.source || "식품의약품안전처 의약품안전나라 / 식의약 데이터 포털"}</p>
       </section>}
+      {drugResults.length > 0 && <section className="drug-match-list">
+        <div className="stats-result-heading"><strong>“{query}” 검색 결과</strong><span>{drugResults.length}개 품목 · 최대 30개 표시</span></div>
+        {drugResults.map((item, index) => <button key={item.itemCode || item.name || index} className={result?.itemCode === item.itemCode ? "drug-match selected" : "drug-match"} onClick={() => { setResult(item); loadIngredientMatches(item); setActiveTab("overview"); }}>
+          <span className="drug-match-icon"><Pill size={18}/></span><span className="drug-match-copy"><strong>{item.name || "제품명 미상"}</strong><small>{item.ingredient || "성분 정보 미수록"}{item.company ? ` · ${item.company}` : ""}</small><small>{item.efficacy || "효능·효과 상세정보 미수록"}</small></span><ChevronRight size={17}/>
+        </button>)}
+      </section>}
+      {error && <section className="notice error-notice"><AlertTriangle size={19} /><div><strong>검색을 완료하지 못했습니다.</strong><p>{error}</p></div></section>}
+
+
 
 {drugResults.length === 0 && <>
       <section className="stats-search-section secondary-data-section">
